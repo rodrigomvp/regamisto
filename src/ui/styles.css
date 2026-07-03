@@ -55,12 +55,151 @@ body {
   padding: 16px;
 }
 
-.controls h2 {
-  margin: 0 0 14px;
+.controls h2,
+.location h2,
+.wind-panel h2,
+.timeline h2 {
+  margin: 0 0 12px;
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
+}
+
+aside.panel > div + div {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #334155;
+}
+
+/* Localização */
+.location {
+  position: relative;
+}
+
+.location-current {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.location-input {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.location-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.location-hint.error {
+  color: #f87171;
+}
+
+.location-results {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  background: var(--panel-2);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.location-results button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  padding: 7px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.location-results button:hover {
+  background: #334155;
+}
+
+/* Painel do vento */
+.wind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0b1120;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.wind-current {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 8px 0 2px;
+}
+
+.wind-speed {
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wind-speed small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.wind-dir {
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wind-arrow,
+.cell-arrow {
+  display: inline-block;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.wind-source {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.override-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.slider.is-disabled {
+  opacity: 0.5;
 }
 
 .slider {
@@ -136,6 +275,10 @@ body {
   font-size: 20px;
 }
 
+.metric-value.status {
+  font-size: 22px;
+}
+
 .metric-value small {
   font-size: 14px;
   font-weight: 500;
@@ -185,6 +328,95 @@ body {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 11px;
+}
+
+/* Linha temporal */
+.timeline {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #334155;
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.timeline-window {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.timeline-track {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.timeline-cell {
+  flex: 0 0 auto;
+  width: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  background: var(--panel-2);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+
+.timeline-cell.in-block {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.legend-note {
+  margin-left: auto;
+  font-style: italic;
+}
+
+.cell-hour {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.cell-speed {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cell-dot {
+  width: 100%;
+  height: 5px;
+  border-radius: 0 0 6px 6px;
+  margin-top: 2px;
+}
+
+.timeline-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.timeline-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timeline-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
 }
 
 .legend {

@@ -2,33 +2,14 @@
  * Camada de ligação UI ↔ motor: compõe as funções puras de `model/` a partir
  * dos inputs dos sliders e devolve tudo o que a UI precisa de desenhar.
  *
- * Esta camada NÃO altera o motor — apenas o consome. É também o único sítio (na
- * ausência de `weather/`) onde se aplica a conversão de unidades para SI e a
- * convenção do vento (direção "de onde sopra" → vetor para onde "vai", +180°).
- *
- * Visualização: duas vistas do MESMO footprint de deposição (mesmas unidades e
- * mesma escala de cor) — a passagem isolada e o campo (faixas sobrepostas a `S`).
- * As métricas CU/DU/média vêm sempre de `field.ts` + `uniformity.ts` sobre o
- * perfil colapsado `z(y)`, que é a fonte autoritativa.
+ * Esta camada NÃO altera o motor — apenas o consome. As métricas CU/DU/média e
+ * a footprint vêm de `model/window.ts` (`evaluateUniformity`), exatamente o
+ * MESMO pipeline que a varredura horária da previsão usa. Aqui só se acrescenta
+ * a visualização 2D (footprint isolada + campo sobreposto, mesma escala de cor).
  */
 
-import {
-  christiansenCU,
-  combineField,
-  depositPass,
-  distributionUniformity,
-  mean,
-  stillAirRadius,
-  windLoss,
-} from "../model/index.js";
-import type {
-  DriftParams,
-  Grid,
-  LossParams,
-  MachineProfile,
-  TransversalProfile,
-  Vec2,
-} from "../model/index.js";
+import { evaluateUniformity, relativeWindVector } from "../model/index.js";
+import type { DriftParams, Grid, LossParams, MachineProfile, Vec2 } from "../model/index.js";
 
 /** Perfil de canhão de demonstração (priors; perfis reais iriam para `data/`). */
 export const DEFAULT_MACHINE: MachineProfile = {
@@ -44,7 +25,7 @@ export const DEFAULT_MACHINE: MachineProfile = {
 export const DRIFT_PRIORS: DriftParams = { kappa: 2.5, p: 0.5 };
 export const LOSS_PRIORS: LossParams = { L0: 0.1, L1: 0.03 };
 
-/** Inputs dos sliders, já em SI (m/s, m, bar). */
+/** Inputs dos sliders, já em SI (m/s, m, bar, graus de bússola). */
 export interface SimInputs {
   /** Módulo do vento `w`, m/s. */
   windSpeed: number;
@@ -56,76 +37,14 @@ export interface SimInputs {
   pressureBar: number;
   /** Velocidade de marcha `u`, m/s. */
   marchSpeed: number;
-}
-
-/**
- * Converte vento meteorológico (módulo + direção de onde sopra) no vetor
- * descendente (downwind) no referencial do terreno.
- *
- * Convenção (CLAUDE.md §5): direção para onde o vento VAI = `fromDeg + 180°`.
- * Rumos de bússola: 0° = Norte, sentido horário. Eixos do terreno: x = Este
- * (direção de marcha), y = Norte.
- */
-export function windToVector(speed: number, fromDeg: number): Vec2 {
-  const toRad = ((fromDeg + 180) * Math.PI) / 180;
-  return { x: speed * Math.sin(toRad), y: speed * Math.cos(toRad) };
+  /** Rumo das faixas (direção de marcha), graus de bússola. */
+  faixaBearingDeg: number;
 }
 
 const GRID_N = 132; // resolução da grelha de deposição (células por lado)
 const PARTICLES = 120000; // partículas por passagem (suave e rápido para "ao vivo")
-const DWELL = 1; // tempo de integração (cancela-se em D(y))
 const STRIP_SAMPLES = 240; // amostras de z(y) num período para CU/DU
 const SEED = 1; // determinístico → sem cintilação entre recomputações
-
-/** Resultado da deposição de uma passagem: a grelha 2D + dados derivados. */
-interface DepositOut {
-  grid: Grid;
-  windVec: Vec2;
-  loss: number;
-}
-
-/** Deposita a footprint 2D de uma passagem isolada (método de partículas). */
-function buildDeposit(inputs: SimInputs, machine: MachineProfile): DepositOut {
-  const windVec = windToVector(inputs.windSpeed, inputs.windFromDeg);
-  const loss = windLoss(inputs.windSpeed, LOSS_PRIORS);
-  const R0 = stillAirRadius(inputs.pressureBar, machine.rangeCoeff);
-  const maxDrift = DRIFT_PRIORS.kappa * inputs.windSpeed; // deriva máxima na ponta
-  const half = R0 + maxDrift + 5;
-  const cellSize = (2 * half) / GRID_N;
-
-  const { grid } = depositPass({
-    machine,
-    pressureBar: inputs.pressureBar,
-    drift: DRIFT_PRIORS,
-    wind: windVec,
-    grid: { cellSize, xMin: -half, xMax: half, yMin: -half, yMax: half },
-    particles: PARTICLES,
-    dwell: DWELL,
-    loss,
-    sectorCenter: 0,
-    seed: SEED,
-  });
-  return { grid, windVec, loss };
-}
-
-/**
- * Colapsa a footprint 2D ao longo do eixo de marcha (x) no perfil transversal
- * `D(y)` em mm, incluindo a física da velocidade de marcha `u`
- * (`D = (1/u)·∫ I dx`): marcha mais lenta ⇒ mais água por área.
- */
-function collapseToProfile(grid: Grid, marchSpeed: number): TransversalProfile {
-  const { rows, cols, data, spec } = grid;
-  const u = Math.max(marchSpeed, 1e-6);
-  const scale = spec.cellSize / (u * DWELL);
-  const depth = new Float64Array(rows);
-  for (let r = 0; r < rows; r++) {
-    let sum = 0;
-    const base = r * cols;
-    for (let c = 0; c < cols; c++) sum += data[base + c]!;
-    depth[r] = sum * scale;
-  }
-  return { yMin: spec.yMin + 0.5 * spec.cellSize, dy: spec.cellSize, depth };
-}
 
 /**
  * Sobrepõe a footprint 2D consigo mesma, deslocada de `±k·S` ao longo de `y`,
@@ -211,15 +130,30 @@ export interface SimResult {
 
 /** Corre toda a cadeia do motor para os inputs dados. */
 export function simulate(inputs: SimInputs, machine = DEFAULT_MACHINE): SimResult {
-  const { grid, windVec, loss } = buildDeposit(inputs, machine);
+  // Pipeline autoritativo (o MESMO da varredura horária): deposit → D(y) →
+  // field → uniformity + perda. Devolve também a footprint 2D para o heatmap.
+  const evalResult = evaluateUniformity({
+    machine,
+    drift: DRIFT_PRIORS,
+    loss: LOSS_PRIORS,
+    setup: {
+      pressureBar: inputs.pressureBar,
+      spacing: inputs.spacing,
+      marchSpeed: inputs.marchSpeed,
+      faixaBearingDeg: inputs.faixaBearingDeg,
+    },
+    wind: { speed: inputs.windSpeed, fromDeg: inputs.windFromDeg },
+    particles: PARTICLES,
+    gridN: GRID_N,
+    stripSamples: STRIP_SAMPLES,
+    seed: SEED,
+  });
 
-  // Métricas autoritativas: colapso → field.ts → uniformity.ts.
-  const profile = collapseToProfile(grid, inputs.marchSpeed);
-  const strip = combineField(profile, inputs.spacing, STRIP_SAMPLES);
+  const windVec = relativeWindVector(inputs.windSpeed, inputs.windFromDeg, inputs.faixaBearingDeg);
 
   // Vistas: footprint isolada e campo sobreposto, na mesma unidade e escala.
-  const passGrid = smooth(grid);
-  const fieldGrid = smooth(overlapAlongY(grid, inputs.spacing));
+  const passGrid = smooth(evalResult.grid);
+  const fieldGrid = smooth(overlapAlongY(evalResult.grid, inputs.spacing));
   const { min, max } = dataRange([passGrid, fieldGrid]);
 
   return {
@@ -228,9 +162,9 @@ export function simulate(inputs: SimInputs, machine = DEFAULT_MACHINE): SimResul
     colorMin: min,
     colorMax: max,
     windVec,
-    cu: christiansenCU(strip.z),
-    du: distributionUniformity(strip.z),
-    meanDepth: mean(strip.z),
-    loss,
+    cu: evalResult.cu,
+    du: evalResult.du,
+    meanDepth: evalResult.meanDepth,
+    loss: evalResult.loss,
   };
 }

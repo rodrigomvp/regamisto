@@ -6,3 +6,5 @@ export * from "./drift.js";
 export * from "./deposit.js";
 export * from "./field.js";
 export * from "./uniformity.js";
+export * from "./thresholds.js";
+export * from "./window.js";
