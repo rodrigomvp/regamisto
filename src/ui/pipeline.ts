@@ -8,8 +8,15 @@
  * a visualização 2D (footprint isolada + campo sobreposto, mesma escala de cor).
  */
 
-import { evaluateUniformity, relativeWindVector } from "../model/index.js";
-import type { DriftParams, Grid, LossParams, MachineProfile, Vec2 } from "../model/index.js";
+import { evaluateUniformity, relativeWindVector, simulateFiniteField } from "../model/index.js";
+import type {
+  DriftParams,
+  FieldResult,
+  Grid,
+  LossParams,
+  MachineProfile,
+  Vec2,
+} from "../model/index.js";
 
 /** Perfil de canhão de demonstração (priors; perfis reais iriam para `data/`). */
 export const DEFAULT_MACHINE: MachineProfile = {
@@ -167,4 +174,45 @@ export function simulate(inputs: SimInputs, machine = DEFAULT_MACHINE): SimResul
     meanDepth: evalResult.meanDepth,
     loss: evalResult.loss,
   };
+}
+
+/** Resolução da grelha do campo finito (células no maior lado). */
+export const FIELD_GRID_N = 100;
+
+/** Inputs para a simulação de campo finito (SI + graus). */
+export interface FieldSimInputs {
+  wind: { speed: number; fromDeg: number };
+  pressureBar: number;
+  marchSpeed: number;
+  spacing: number;
+  bearingDeg: number;
+  offset: number;
+  width: number;
+  length: number;
+  targetDose: number;
+  /** Partículas por passagem (reduzir durante o arraste, refinar ao soltar). */
+  particlesPerPass: number;
+}
+
+/** Simula o campo finito com o setup atual (Fase A: layout vem dos inputs). */
+export function simulateField(i: FieldSimInputs, machine = DEFAULT_MACHINE): FieldResult {
+  return simulateFiniteField(
+    {
+      width: i.width,
+      length: i.length,
+      spacing: i.spacing,
+      offset: i.offset,
+      bearingDeg: i.bearingDeg,
+    },
+    { pressureBar: i.pressureBar, marchSpeed: i.marchSpeed, wind: i.wind },
+    {
+      machine,
+      drift: DRIFT_PRIORS,
+      loss: LOSS_PRIORS,
+      particlesPerPass: i.particlesPerPass,
+      gridN: FIELD_GRID_N,
+      seed: SEED,
+    },
+    { targetDose: i.targetDose },
+  );
 }

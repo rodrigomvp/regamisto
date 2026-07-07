@@ -12,6 +12,14 @@ export interface Setup {
   faixaBearingDeg: number;
   /** Duração de uma posição de rega, horas. */
   positionHours: number;
+  /** Largura do campo (transversal às faixas), m. */
+  fieldWidth: number;
+  /** Comprimento do campo (ao longo das faixas), m. */
+  fieldLength: number;
+  /** Offset transversal da primeira faixa, m. */
+  faixaOffset: number;
+  /** Dose alvo, mm (o limiar de cobertura é metade). */
+  targetDose: number;
 }
 
 interface ControlsProps {
@@ -70,6 +78,44 @@ export function Controls({ setup, onChange }: ControlsProps) {
         step={1}
         unit="h"
         onChange={(positionHours) => onChange({ positionHours })}
+      />
+
+      <h2 className="controls-sub">Campo</h2>
+      <Slider
+        label="Largura (transversal)"
+        value={setup.fieldWidth}
+        min={30}
+        max={600}
+        step={10}
+        unit="m"
+        onChange={(fieldWidth) => onChange({ fieldWidth })}
+      />
+      <Slider
+        label="Comprimento (ao longo)"
+        value={setup.fieldLength}
+        min={50}
+        max={600}
+        step={10}
+        unit="m"
+        onChange={(fieldLength) => onChange({ fieldLength })}
+      />
+      <Slider
+        label="Offset da 1.ª faixa"
+        value={setup.faixaOffset}
+        min={0}
+        max={setup.spacing}
+        step={1}
+        unit="m"
+        onChange={(faixaOffset) => onChange({ faixaOffset })}
+      />
+      <Slider
+        label="Dose alvo"
+        value={setup.targetDose}
+        min={5}
+        max={60}
+        step={1}
+        unit="mm"
+        onChange={(targetDose) => onChange({ targetDose })}
       />
     </div>
   );

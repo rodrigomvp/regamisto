@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Controls, type Setup } from "./Controls.js";
+import { FieldMetrics } from "./FieldMetrics.js";
 import { GridHeatmap } from "./Heatmap.js";
 import { Legend } from "./Legend.js";
 import { LocationSearch, type GeoLocation } from "./LocationSearch.js";
@@ -12,6 +13,8 @@ import {
   DRIFT_PRIORS,
   LOSS_PRIORS,
   simulate,
+  simulateField,
+  type FieldSimInputs,
   type SimInputs,
 } from "./pipeline.js";
 import { bestBlock, classify, type ScanConfig, type WindowSetup } from "../model/index.js";
@@ -31,14 +34,35 @@ const SCAN_CONFIG: ScanConfig = {
   seed: 1,
 };
 
+// Partículas por passagem: poucas durante o arraste (preview granulado, mas
+// imediato), muitas ao assentar (métricas estáveis, ~40 ms diferido).
+const FIELD_PARTICLES_DRAG = 3000;
+const FIELD_PARTICLES_REFINE = 32000;
+
 type WeatherState =
   | { status: "loading" }
   | { status: "success"; data: WindForecast }
   | { status: "error"; message: string };
 
+type View = "campo" | "diagnostico";
+
+/** Escala de cor (min–max) dos dados de uma grelha. */
+function dataRange(data: Float64Array): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < data.length; i++) {
+    const v = data[i]!;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  if (!Number.isFinite(min)) return { min: 0, max: 1 };
+  return { min, max: max > min ? max : min + 1 };
+}
+
 export function App() {
   const [location, setLocation] = useState<GeoLocation>(INITIAL_LOCATION);
   const [weather, setWeather] = useState<WeatherState>({ status: "loading" });
+  const [view, setView] = useState<View>("campo");
   const [override, setOverride] = useState<WindOverride>({
     enabled: false,
     windSpeed: 3,
@@ -50,6 +74,10 @@ export function App() {
     marchSpeed: 60 / 3600,
     faixaBearingDeg: 0,
     positionHours: 4,
+    fieldWidth: 200,
+    fieldLength: 300,
+    faixaOffset: 15,
+    targetDose: 25,
   });
 
   // Busca o vento real sempre que a localização muda.
@@ -95,6 +123,47 @@ export function App() {
   const result = useMemo(() => simulate(inputs), [inputs]);
   const currentStatus = classify(result.du, result.loss);
 
+  // Campo finito — pesado. Difere-se e usa-se menos partículas enquanto "pendente".
+  const fieldInputs = useMemo<Omit<FieldSimInputs, "particlesPerPass">>(
+    () => ({
+      wind: { speed: effWind.speed, fromDeg: effWind.fromDeg },
+      pressureBar: setup.pressureBar,
+      marchSpeed: setup.marchSpeed,
+      spacing: setup.spacing,
+      bearingDeg: setup.faixaBearingDeg,
+      offset: setup.faixaOffset,
+      width: setup.fieldWidth,
+      length: setup.fieldLength,
+      targetDose: setup.targetDose,
+    }),
+    [
+      effWind.speed,
+      effWind.fromDeg,
+      setup.pressureBar,
+      setup.marchSpeed,
+      setup.spacing,
+      setup.faixaBearingDeg,
+      setup.faixaOffset,
+      setup.fieldWidth,
+      setup.fieldLength,
+      setup.targetDose,
+    ],
+  );
+  const deferredField = useDeferredValue(fieldInputs);
+  const fieldPending = deferredField !== fieldInputs;
+  const field = useMemo(
+    () =>
+      simulateField({
+        ...deferredField,
+        particlesPerPass: fieldPending ? FIELD_PARTICLES_DRAG : FIELD_PARTICLES_REFINE,
+      }),
+    [deferredField, fieldPending],
+  );
+  const fieldColor = useMemo(() => dataRange(field.grid.data), [field]);
+  const fieldAspect = field.grid.cols / field.grid.rows;
+  const fieldW = fieldAspect >= 1 ? 460 : Math.round(460 * fieldAspect);
+  const fieldH = fieldAspect >= 1 ? Math.round(460 / fieldAspect) : 460;
+
   // Varredura horária (modelo) — diferida para não bloquear o heatmap ao mexer.
   const hours = useMemo(
     () => (weather.status === "success" ? upcoming(weather.data, 24) : []),
@@ -124,7 +193,7 @@ export function App() {
       <header className="app-header">
         <h1>Footprint de rega por canhão</h1>
         <p className="sub">
-          {DEFAULT_MACHINE.name} · vento real via Open-Meteo · janelas baseadas no modelo
+          {DEFAULT_MACHINE.name} · vento real via Open-Meteo · campo finito + janelas do modelo
         </p>
       </header>
 
@@ -145,46 +214,87 @@ export function App() {
         </aside>
 
         <main className="panel main-panel">
-          <Metrics
-            cu={result.cu}
-            du={result.du}
-            meanDepth={result.meanDepth}
-            loss={result.loss}
-            status={currentStatus}
-          />
-          <div className="map-row">
-            <figure className="map-fig">
-              <figcaption>
-                Uma passagem isolada
-                <small>diagnóstico da distorção pelo vento</small>
-              </figcaption>
-              <GridHeatmap
-                grid={result.passGrid}
-                colorMin={result.colorMin}
-                colorMax={result.colorMax}
-                windVec={result.windVec}
-              />
-            </figure>
-
-            <figure className="map-fig">
-              <figcaption>
-                Campo (faixas a S = {Math.round(setup.spacing)} m)
-                <small>sobreposição das passagens</small>
-              </figcaption>
-              <GridHeatmap
-                grid={result.fieldGrid}
-                colorMin={result.colorMin}
-                colorMax={result.colorMax}
-                faixaSpacing={setup.spacing}
-              />
-            </figure>
-
-            <Legend />
+          <div className="view-toggle">
+            <button className={view === "campo" ? "active" : ""} onClick={() => setView("campo")}>
+              Campo
+            </button>
+            <button
+              className={view === "diagnostico" ? "active" : ""}
+              onClick={() => setView("diagnostico")}
+            >
+              Diagnóstico
+            </button>
+            {view === "campo" && fieldPending && <span className="refining">a refinar…</span>}
           </div>
-          <p className="axis-note">
-            horizontal = x (marcha) · vertical = y (transversal às faixas) · mesma escala de cor nas
-            duas vistas
-          </p>
+
+          {view === "campo" ? (
+            <>
+              <FieldMetrics metrics={field.metrics} />
+              <div className="map-row">
+                <figure className="map-fig">
+                  <figcaption>
+                    Campo {Math.round(setup.fieldWidth)}×{Math.round(setup.fieldLength)} m ·{" "}
+                    {field.metrics.faixas} faixas (S = {Math.round(setup.spacing)} m)
+                    <small>margem a cinzento = fora do contorno (desperdício)</small>
+                  </figcaption>
+                  <GridHeatmap
+                    grid={field.grid}
+                    colorMin={fieldColor.min}
+                    colorMax={fieldColor.max}
+                    fieldRect={field.fieldRect}
+                    width={fieldW}
+                    height={fieldH}
+                  />
+                </figure>
+                <Legend />
+              </div>
+              <p className="axis-note">
+                horizontal = transversal às faixas · vertical = ao longo das faixas · contorno branco
+                = limite do campo
+              </p>
+            </>
+          ) : (
+            <>
+              <Metrics
+                cu={result.cu}
+                du={result.du}
+                meanDepth={result.meanDepth}
+                loss={result.loss}
+                status={currentStatus}
+              />
+              <div className="map-row">
+                <figure className="map-fig">
+                  <figcaption>
+                    Uma passagem isolada
+                    <small>diagnóstico da distorção pelo vento</small>
+                  </figcaption>
+                  <GridHeatmap
+                    grid={result.passGrid}
+                    colorMin={result.colorMin}
+                    colorMax={result.colorMax}
+                    windVec={result.windVec}
+                  />
+                </figure>
+                <figure className="map-fig">
+                  <figcaption>
+                    Faixas infinitas (S = {Math.round(setup.spacing)} m)
+                    <small>sobreposição periódica das passagens</small>
+                  </figcaption>
+                  <GridHeatmap
+                    grid={result.fieldGrid}
+                    colorMin={result.colorMin}
+                    colorMax={result.colorMax}
+                    faixaSpacing={setup.spacing}
+                  />
+                </figure>
+                <Legend />
+              </div>
+              <p className="axis-note">
+                horizontal = x (marcha) · vertical = y (transversal) · mesma escala de cor nas duas
+                vistas
+              </p>
+            </>
+          )}
 
           <WindTimeline hours={hours} evals={evals} block={block} />
         </main>

@@ -8,3 +8,5 @@ export * from "./field.js";
 export * from "./uniformity.js";
 export * from "./thresholds.js";
 export * from "./window.js";
+export * from "./field2d.js";
+export * from "./score.js";

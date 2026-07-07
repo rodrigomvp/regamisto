@@ -11,6 +11,8 @@ interface GridHeatmapProps {
   windVec?: Vec2;
   /** Se definido, desenha as linhas de centro das faixas a este espaçamento (m). */
   faixaSpacing?: number;
+  /** Contorno do campo (coords locais); a margem fora fica esbatida. */
+  fieldRect?: { xMin: number; xMax: number; yMin: number; yMax: number };
   width?: number;
   height?: number;
 }
@@ -26,6 +28,7 @@ export function GridHeatmap({
   colorMax,
   windVec,
   faixaSpacing,
+  fieldRect,
   width = 360,
   height = 360,
 }: GridHeatmapProps) {
@@ -37,17 +40,34 @@ export function GridHeatmap({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const { cols, rows, data } = grid;
+    const { cols, rows, data, spec } = grid;
     const range = colorMax - colorMin || 1;
+    const spanX = spec.xMax - spec.xMin;
+    const spanY = spec.yMax - spec.yMin;
 
     const img = ctx.createImageData(width, height);
     const buf = img.data;
     for (let py = 0; py < height; py++) {
       const row = Math.min(rows - 1, Math.floor((py / height) * rows));
+      const lLocal = spec.yMin + (py / height) * spanY;
       for (let px = 0; px < width; px++) {
         const col = Math.min(cols - 1, Math.floor((px / width) * cols));
         const t = (data[row * cols + col]! - colorMin) / range;
-        const [r, g, b] = viridis(t);
+        let [r, g, b] = viridis(t);
+        // Margem fora do campo: esbatida (cinzento translúcido) → mostra desperdício.
+        if (fieldRect) {
+          const tLocal = spec.xMin + (px / width) * spanX;
+          const outside =
+            tLocal < fieldRect.xMin ||
+            tLocal > fieldRect.xMax ||
+            lLocal < fieldRect.yMin ||
+            lLocal > fieldRect.yMax;
+          if (outside) {
+            r = Math.round(r * 0.28 + 60 * 0.72);
+            g = Math.round(g * 0.28 + 64 * 0.72);
+            b = Math.round(b * 0.28 + 72 * 0.72);
+          }
+        }
         const idx = (py * width + px) * 4;
         buf[idx] = r;
         buf[idx + 1] = g;
@@ -56,6 +76,17 @@ export function GridHeatmap({
       }
     }
     ctx.putImageData(img, 0, 0);
+
+    // Contorno do campo.
+    if (fieldRect) {
+      const sx = ((fieldRect.xMin - spec.xMin) / spanX) * width;
+      const sy = ((fieldRect.yMin - spec.yMin) / spanY) * height;
+      const sw = ((fieldRect.xMax - fieldRect.xMin) / spanX) * width;
+      const sh = ((fieldRect.yMax - fieldRect.yMin) / spanY) * height;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx, sy, sw, sh);
+    }
 
     // Linhas de centro das faixas (vista do campo).
     if (faixaSpacing && faixaSpacing > 0) {
@@ -76,7 +107,7 @@ export function GridHeatmap({
     }
 
     if (windVec) drawWindArrow(ctx, windVec);
-  }, [grid, colorMin, colorMax, windVec, faixaSpacing, width, height]);
+  }, [grid, colorMin, colorMax, windVec, faixaSpacing, fieldRect, width, height]);
 
   return <canvas ref={canvasRef} width={width} height={height} className="heatmap-canvas" />;
 }
