@@ -138,6 +138,12 @@ src/
              #   LocationSearch, WindPanel, WindTimeline, OptimizerPanel/ScoreChart,
              #   pipeline (compõe o motor), forecastScan, useOptimizer,
              #   optimizer.worker, status, colormap, styles.css
+             #   design (HIG + Liquid Glass): Segmented, Switch, MetricCard,
+             #   StatusGlyph, WindArrow, Backdrop. Vidro SÓ na camada funcional
+             #   (barra, lateral, popover); conteúdo opaco. Tokens em styles.css
+             #   (claro/escuro, contraste aumentado, menos transparência).
+             #   Acento = ação/recomendação; verde/âmbar/vermelho = só estado,
+             #   sempre com forma + texto.
 docs/        # modelo_footprint_rega.pdf, DECISIONS.md
 ```
 

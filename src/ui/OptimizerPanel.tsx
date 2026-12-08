@@ -3,6 +3,8 @@ import { designWind, type DesignWindMode, type WindSample } from "../model/index
 import { compassLabel } from "../weather/wind.js";
 import { GridHeatmap } from "./Heatmap.js";
 import { ScoreChart } from "./ScoreChart.js";
+import { Segmented } from "./Segmented.js";
+import { WindArrow } from "./WindArrow.js";
 import { buildOptimizeParams, simulateField } from "./pipeline.js";
 import { useOptimizer } from "./useOptimizer.js";
 
@@ -70,56 +72,97 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, onA
     return { cur, rec, range, wpx, hpx };
   }, [result, base, currentLayout]);
 
+  const pct = progress !== null ? Math.round(progress * 100) : 0;
+  const applied =
+    result != null &&
+    Math.round(result.best.orientation) === Math.round(currentLayout.orientation) &&
+    Math.round(result.best.spacing) === Math.round(currentLayout.spacing) &&
+    Math.round(result.best.offset) === Math.round(currentLayout.offset);
+
   return (
-    <div className="optimizer">
-      <div className="optimizer-head">
-        <h2>Otimizar layout (Fase B)</h2>
-        <div className="design-wind">
-          <span>Vento de projeto:</span>
-          <button className={mode === "current" ? "active" : ""} onClick={() => setMode("current")}>
-            atual
-          </button>
-          <button className={mode === "forecast" ? "active" : ""} onClick={() => setMode("forecast")}>
-            previsão 24h
-          </button>
-          <span className="dwind-value">
-            {dWind.speed.toFixed(1)} m/s {compassLabel(dWind.fromDeg)}
-          </span>
+    <section className="card optimizer" aria-labelledby="opt-h">
+      <div className="card-head">
+        <div>
+          <h2 id="opt-h">Otimizar layout</h2>
+          <p className="card-sub">
+            Procura o rumo, o espaçamento e o offset das faixas com melhor pontuação para o vento de
+            projeto.
+          </p>
         </div>
       </div>
 
-      <div className="optimizer-run">
-        <button className="run-btn" onClick={onOptimize} disabled={running}>
-          {running ? "a otimizar…" : "Otimizar layout"}
-        </button>
-        {running && progress !== null && (
-          <div className="progress">
-            <div className="progress-bar" style={{ width: `${Math.round(progress * 100)}%` }} />
-          </div>
-        )}
+      <div className="optimizer-controls">
+        <div className="design-wind">
+          <span className="field-label">Vento de projeto</span>
+          <Segmented
+            label="Vento de projeto"
+            size="small"
+            value={mode}
+            options={[
+              { value: "current", label: "Atual" },
+              { value: "forecast", label: "Predominante 24 h" },
+            ]}
+            onChange={setMode}
+          />
+          <span className="dwind-value">
+            <WindArrow fromDeg={dWind.fromDeg} size={14} />
+            {dWind.speed.toFixed(1)} m/s de {compassLabel(dWind.fromDeg)}
+          </span>
+        </div>
+
+        <div className="optimizer-run">
+          <button
+            type="button"
+            className={result && !running ? "btn" : "btn btn-prominent"}
+            onClick={onOptimize}
+            disabled={running}
+          >
+            {running ? `A otimizar… ${pct}%` : result ? "Otimizar de novo" : "Otimizar layout"}
+          </button>
+          {running && (
+            <div
+              className="progress"
+              role="progressbar"
+              aria-label="Progresso da otimização"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+            >
+              <div className="progress-bar" style={{ width: `${pct}%` }} />
+            </div>
+          )}
+        </div>
       </div>
 
       {result && compare && (
         <>
-          <div className="reco-card">
+          <div className="reco">
             <div className="reco-main">
-              <span className="reco-label">Layout recomendado</span>
+              <span className="eyebrow">Layout recomendado</span>
               <span className="reco-combo">
-                rumo {Math.round(result.best.orientation)}° · S {Math.round(result.best.spacing)} m ·
-                offset {Math.round(result.best.offset)} m
+                Rumo {Math.round(result.best.orientation)}° · S {Math.round(result.best.spacing)} m · offset{" "}
+                {Math.round(result.best.offset)} m
+              </span>
+              <span className="reco-metrics">
+                DU <b>{result.best.du.toFixed(2)}</b> · cobertura{" "}
+                <b>{(result.best.coverage * 100).toFixed(0)}%</b> · desperdício{" "}
+                <b>{(result.best.waste * 100).toFixed(0)}%</b>
               </span>
             </div>
-            <div className="reco-metrics">
-              <span>DU <b>{result.best.du.toFixed(2)}</b></span>
-              <span>cobertura <b>{(result.best.coverage * 100).toFixed(0)}%</b></span>
-              <span>desperdício <b>{(result.best.waste * 100).toFixed(0)}%</b></span>
-            </div>
-            <button className="apply-btn" onClick={() => onApply(result.best)}>
-              Aplicar recomendação
+            <button
+              type="button"
+              className="btn btn-prominent"
+              onClick={() => onApply(result.best)}
+              disabled={applied}
+            >
+              {applied ? "Recomendação aplicada" : "Aplicar recomendação"}
             </button>
           </div>
 
-          <ScoreChart curve={result.curve} optimum={result.best.orientation} current={currentLayout.orientation} />
+          <figure className="chart-fig">
+            <figcaption>Pontuação por rumo das faixas</figcaption>
+            <ScoreChart curve={result.curve} optimum={result.best.orientation} current={currentLayout.orientation} />
+          </figure>
 
           <div className="compare-row">
             <figure className="map-fig">
@@ -151,6 +194,6 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, onA
           </div>
         </>
       )}
-    </div>
+    </section>
   );
 }

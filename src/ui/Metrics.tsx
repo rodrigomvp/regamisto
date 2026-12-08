@@ -1,60 +1,45 @@
-import type { WindowStatus } from "../model/index.js";
-import { STATUS_META } from "./status.js";
+import { MetricCard } from "./MetricCard.js";
+import { duLevel, level, lossLevel } from "./status.js";
 
 interface MetricsProps {
   cu: number;
   du: number;
   meanDepth: number;
   loss: number;
-  /** Classificação do modelo das condições atuais. */
-  status: WindowStatus;
 }
 
-/** Cor de semáforo a partir de limiares (verde / âmbar / vermelho). */
-function light(value: number, good: number, ok: number): string {
-  if (value >= good) return "#16a34a";
-  if (value >= ok) return "#d97706";
-  return "#dc2626";
-}
-
-/** Painel de destaque com CU, DU e leituras de apoio à decisão. */
-export function Metrics({ cu, du, meanDepth, loss, status }: MetricsProps) {
-  const meta = STATUS_META[status];
+/** Métricas da vista de diagnóstico (faixas infinitas). */
+export function Metrics({ cu, du, meanDepth, loss }: MetricsProps) {
   return (
     <div className="metrics">
-      <div className="metric big" style={{ borderColor: meta.color }}>
-        <span className="metric-label">Condições agora</span>
-        <span className="metric-value status" style={{ color: meta.color }}>
-          {meta.label}
-        </span>
-      </div>
-      <div className="metric big" style={{ borderColor: light(du, 0.85, 0.7) }}>
-        <span className="metric-label">DU (low-quarter)</span>
-        <span className="metric-value" style={{ color: light(du, 0.85, 0.7) }}>
-          {du.toFixed(2)}
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">CU (Christiansen)</span>
-        <span className="metric-value sm" style={{ color: light(cu, 84, 70) }}>
-          {cu.toFixed(1)}
-          <small>%</small>
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">Aplicação média</span>
-        <span className="metric-value sm">
-          {meanDepth.toFixed(1)}
-          <small>mm</small>
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">Perda (WDEL)</span>
-        <span className="metric-value sm">
-          {(loss * 100).toFixed(0)}
-          <small>%</small>
-        </span>
-      </div>
+      <MetricCard
+        prominent
+        label="DU"
+        value={du.toFixed(2)}
+        level={duLevel(du)}
+        hint="Uniformidade de distribuição do quarto mais seco (low-quarter)"
+      />
+      <MetricCard
+        prominent
+        label="CU"
+        value={cu.toFixed(1)}
+        unit="%"
+        level={level(cu, 84, 70)}
+        hint="Coeficiente de uniformidade de Christiansen"
+      />
+      <MetricCard
+        label="Aplicação média"
+        value={meanDepth.toFixed(1)}
+        unit="mm"
+        hint="Lâmina média aplicada nas faixas infinitas"
+      />
+      <MetricCard
+        label="Perda por vento"
+        value={(loss * 100).toFixed(0)}
+        unit="%"
+        level={lossLevel(loss)}
+        hint="Perda por evaporação e arrastamento (WDEL)"
+      />
     </div>
   );
 }

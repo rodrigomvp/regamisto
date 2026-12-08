@@ -47,7 +47,7 @@ export function LocationSearch({ current, onSelect }: LocationSearchProps) {
         .then((r) => setResults(r))
         .catch((e: unknown) => {
           if (!(e instanceof DOMException && e.name === "AbortError")) {
-            setError("Pesquisa falhou");
+            setError("A pesquisa falhou");
           }
         })
         .finally(() => setLoading(false));
@@ -83,37 +83,79 @@ export function LocationSearch({ current, onSelect }: LocationSearchProps) {
     }
   };
 
+  const showPopover = results.length > 0 || loading || error != null;
+
   return (
-    <div className="location" ref={boxRef}>
-      <h2>Localização</h2>
-      <div className="location-current">{current.label}</div>
+    <div
+      className="location"
+      ref={boxRef}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setResults([]);
+          setQuery("");
+        }
+      }}
+    >
+      <span className="location-current" title={`${current.lat.toFixed(3)}, ${current.lon.toFixed(3)}`}>
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M8 .8a5.6 5.6 0 0 0-5.6 5.6c0 4.2 5.6 8.8 5.6 8.8s5.6-4.6 5.6-8.8A5.6 5.6 0 0 0 8 .8zm0 7.7a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2z"
+            fill="currentColor"
+          />
+        </svg>
+        {current.label}
+      </span>
       <input
-        type="text"
+        type="search"
         className="location-input"
-        placeholder="Localidade ou lat, lon"
+        placeholder="Procurar localidade ou lat, lon"
+        aria-label="Procurar localidade ou coordenadas"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") submitCoords();
+          if (e.key === "ArrowDown" && results.length > 0) {
+            e.preventDefault();
+            boxRef.current?.querySelector<HTMLButtonElement>(".location-results button")?.focus();
+          }
         }}
       />
-      {loading && <div className="location-hint">a procurar…</div>}
-      {error && <div className="location-hint error">{error}</div>}
-      {results.length > 0 && (
-        <ul className="location-results">
-          {results.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() =>
-                  pick({ lat: r.latitude, lon: r.longitude, label: resultLabel(r) })
-                }
-              >
-                {resultLabel(r)}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {showPopover && (
+        <div className="location-popover glass">
+          {loading && <p className="location-hint">A procurar…</p>}
+          {error && (
+            <p className="location-hint is-error" role="alert">
+              {error}. Verifique a ligação ou escreva as coordenadas (lat, lon).
+            </p>
+          )}
+          {results.length > 0 && (
+            <ul className="location-results">
+              {results.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick({ lat: r.latitude, lon: r.longitude, label: resultLabel(r) })}
+                    onKeyDown={(e) => {
+                      const li = e.currentTarget.parentElement;
+                      const sib =
+                        e.key === "ArrowDown"
+                          ? li?.nextElementSibling
+                          : e.key === "ArrowUp"
+                            ? li?.previousElementSibling
+                            : null;
+                      if (sib) {
+                        e.preventDefault();
+                        sib.querySelector("button")?.focus();
+                      }
+                    }}
+                  >
+                    {resultLabel(r)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

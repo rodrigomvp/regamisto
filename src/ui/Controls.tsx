@@ -24,99 +24,110 @@ export interface Setup {
 
 interface ControlsProps {
   setup: Setup;
+  /** Nome do canhão (ficha usada pelo motor). */
+  machineName: string;
   onChange: (patch: Partial<Setup>) => void;
 }
 
 /** Painel de sliders do setup. Graus só na UI; tudo o resto em SI. */
-export function Controls({ setup, onChange }: ControlsProps) {
+export function Controls({ setup, machineName, onChange }: ControlsProps) {
   return (
-    <div className="controls">
-      <h2>Setup</h2>
-      <Slider
-        label="Espaçamento de faixa S"
-        value={setup.spacing}
-        min={6}
-        max={70}
-        step={1}
-        unit="m"
-        onChange={(spacing) => onChange({ spacing })}
-      />
-      <Slider
-        label="Pressão"
-        value={setup.pressureBar}
-        min={2}
-        max={10}
-        step={0.1}
-        unit="bar"
-        decimals={1}
-        onChange={(pressureBar) => onChange({ pressureBar })}
-      />
-      <Slider
-        label="Velocidade de marcha u"
-        value={setup.marchSpeed}
-        min={10 / 3600}
-        max={200 / 3600}
-        step={5 / 3600}
-        unit="m/h"
-        displayScale={3600}
-        onChange={(marchSpeed) => onChange({ marchSpeed })}
-      />
-      <Slider
-        label="Rumo das faixas"
-        value={setup.faixaBearingDeg}
-        min={0}
-        max={359}
-        step={1}
-        unit="°"
-        onChange={(faixaBearingDeg) => onChange({ faixaBearingDeg })}
-      />
-      <Slider
-        label="Duração da posição"
-        value={setup.positionHours}
-        min={1}
-        max={12}
-        step={1}
-        unit="h"
-        onChange={(positionHours) => onChange({ positionHours })}
-      />
+    <>
+      <section className="side-section" aria-labelledby="machine-h">
+        <h2 id="machine-h">Máquina</h2>
+        <p className="side-caption">Canhão {machineName}</p>
+        <Slider
+          label="Pressão"
+          value={setup.pressureBar}
+          min={2}
+          max={10}
+          step={0.1}
+          unit="bar"
+          decimals={1}
+          onChange={(pressureBar) => onChange({ pressureBar })}
+        />
+        <Slider
+          label="Velocidade de marcha"
+          value={setup.marchSpeed}
+          min={10 / 3600}
+          max={200 / 3600}
+          step={5 / 3600}
+          unit="m/h"
+          displayScale={3600}
+          onChange={(marchSpeed) => onChange({ marchSpeed })}
+        />
+        <Slider
+          label="Duração da posição"
+          value={setup.positionHours}
+          min={1}
+          max={12}
+          step={1}
+          unit="h"
+          onChange={(positionHours) => onChange({ positionHours })}
+        />
+      </section>
 
-      <h2 className="controls-sub">Campo</h2>
-      <Slider
-        label="Largura (transversal)"
-        value={setup.fieldWidth}
-        min={30}
-        max={600}
-        step={10}
-        unit="m"
-        onChange={(fieldWidth) => onChange({ fieldWidth })}
-      />
-      <Slider
-        label="Comprimento (ao longo)"
-        value={setup.fieldLength}
-        min={50}
-        max={600}
-        step={10}
-        unit="m"
-        onChange={(fieldLength) => onChange({ fieldLength })}
-      />
-      <Slider
-        label="Offset da 1.ª faixa"
-        value={setup.faixaOffset}
-        min={0}
-        max={setup.spacing}
-        step={1}
-        unit="m"
-        onChange={(faixaOffset) => onChange({ faixaOffset })}
-      />
-      <Slider
-        label="Dose alvo"
-        value={setup.targetDose}
-        min={5}
-        max={60}
-        step={1}
-        unit="mm"
-        onChange={(targetDose) => onChange({ targetDose })}
-      />
-    </div>
+      <section className="side-section" aria-labelledby="layout-h">
+        <h2 id="layout-h">Faixas</h2>
+        <Slider
+          label="Espaçamento (S)"
+          value={setup.spacing}
+          min={6}
+          max={70}
+          step={1}
+          unit="m"
+          onChange={(spacing) => onChange({ spacing })}
+        />
+        <Slider
+          label="Rumo"
+          value={setup.faixaBearingDeg}
+          min={0}
+          max={359}
+          step={1}
+          unit="°"
+          onChange={(faixaBearingDeg) => onChange({ faixaBearingDeg })}
+        />
+        <Slider
+          label="Offset da 1.ª faixa"
+          value={setup.faixaOffset}
+          min={0}
+          max={setup.spacing}
+          step={1}
+          unit="m"
+          onChange={(faixaOffset) => onChange({ faixaOffset })}
+        />
+      </section>
+
+      <section className="side-section" aria-labelledby="field-h">
+        <h2 id="field-h">Campo</h2>
+        <Slider
+          label="Largura (transversal)"
+          value={setup.fieldWidth}
+          min={30}
+          max={600}
+          step={10}
+          unit="m"
+          onChange={(fieldWidth) => onChange({ fieldWidth })}
+        />
+        <Slider
+          label="Comprimento (ao longo)"
+          value={setup.fieldLength}
+          min={50}
+          max={600}
+          step={10}
+          unit="m"
+          onChange={(fieldLength) => onChange({ fieldLength })}
+        />
+        <Slider
+          label="Dose alvo"
+          value={setup.targetDose}
+          min={5}
+          max={60}
+          step={1}
+          unit="mm"
+          onChange={(targetDose) => onChange({ targetDose })}
+        />
+      </section>
+    </>
   );
 }

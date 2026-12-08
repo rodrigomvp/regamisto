@@ -1,60 +1,52 @@
 import type { FieldMetrics as FieldMetricsData } from "../model/index.js";
 import { score } from "../model/index.js";
+import { MetricCard } from "./MetricCard.js";
+import { duLevel, level } from "./status.js";
 
 interface FieldMetricsProps {
   metrics: FieldMetricsData;
-}
-
-/** Cor de semáforo (verde / âmbar / vermelho) por limiares. */
-function light(value: number, good: number, ok: number): string {
-  if (value >= good) return "#16a34a";
-  if (value >= ok) return "#d97706";
-  return "#dc2626";
 }
 
 /** Métricas do campo finito recortado ao contorno. */
 export function FieldMetrics({ metrics }: FieldMetricsProps) {
   const s = score({ du: metrics.du, coverage: metrics.coverage, waste: metrics.waste });
   return (
-    <div className="metrics">
-      <div className="metric big" style={{ borderColor: light(metrics.du, 0.85, 0.7) }}>
-        <span className="metric-label">DU do campo</span>
-        <span className="metric-value" style={{ color: light(metrics.du, 0.85, 0.7) }}>
-          {metrics.du.toFixed(2)}
-        </span>
+    <>
+      <div className="metrics">
+        <MetricCard
+          prominent
+          label="DU do campo"
+          value={metrics.du.toFixed(2)}
+          level={duLevel(metrics.du)}
+          hint="Uniformidade de distribuição (quarto mais seco ÷ média), dentro do contorno"
+        />
+        <MetricCard
+          prominent
+          label="Cobertura"
+          value={(metrics.coverage * 100).toFixed(0)}
+          unit="%"
+          level={level(metrics.coverage, 0.9, 0.75)}
+          hint="Área do campo que recebe pelo menos metade da dose alvo"
+        />
+        <MetricCard
+          label="CU do campo"
+          value={metrics.cu.toFixed(1)}
+          unit="%"
+          level={level(metrics.cu, 84, 70)}
+          hint="Coeficiente de uniformidade de Christiansen"
+        />
+        <MetricCard
+          label="Desperdício"
+          value={(metrics.waste * 100).toFixed(0)}
+          unit="%"
+          level={level(1 - metrics.waste, 0.8, 0.65)}
+          hint="Água aplicada que cai fora do contorno do campo"
+        />
       </div>
-      <div className="metric big" style={{ borderColor: light(metrics.coverage, 0.9, 0.75) }}>
-        <span className="metric-label">Cobertura</span>
-        <span className="metric-value" style={{ color: light(metrics.coverage, 0.9, 0.75) }}>
-          {(metrics.coverage * 100).toFixed(0)}
-          <small>%</small>
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">CU do campo</span>
-        <span className="metric-value sm" style={{ color: light(metrics.cu, 84, 70) }}>
-          {metrics.cu.toFixed(1)}
-          <small>%</small>
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">Desperdício (fora)</span>
-        <span className="metric-value sm" style={{ color: light(1 - metrics.waste, 0.8, 0.65) }}>
-          {(metrics.waste * 100).toFixed(0)}
-          <small>%</small>
-        </span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">Score</span>
-        <span className="metric-value sm">{s.toFixed(2)}</span>
-      </div>
-      <div className="metric">
-        <span className="metric-label">Faixas · média</span>
-        <span className="metric-value sm">
-          {metrics.faixas} · {metrics.meanInside.toFixed(0)}
-          <small>mm</small>
-        </span>
-      </div>
-    </div>
+      <p className="metrics-aside">
+        Pontuação <b>{s.toFixed(2)}</b> · {metrics.faixas} faixas · média{" "}
+        <b>{metrics.meanInside.toFixed(0)} mm</b> dentro do campo
+      </p>
+    </>
   );
 }

@@ -14,8 +14,8 @@ export function Legend() {
   const ticks = [100, 75, 50, 25, 0];
 
   return (
-    <div className="legend">
-      <span className="legend-title">deposição</span>
+    <div className="legend" role="img" aria-label="Escala de cor: de 0% (seco, roxo) a 100% da deposição máxima (amarelo)">
+      <span className="legend-title">Deposição</span>
       <div className="legend-body">
         <div className="legend-bar" style={{ background: gradient }} />
         <div className="legend-ticks">

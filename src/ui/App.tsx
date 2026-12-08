@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Backdrop } from "./Backdrop.js";
 import { Controls, type Setup } from "./Controls.js";
 import { FieldMetrics } from "./FieldMetrics.js";
 import { GridHeatmap } from "./Heatmap.js";
@@ -6,6 +7,7 @@ import { Legend } from "./Legend.js";
 import { LocationSearch, type GeoLocation } from "./LocationSearch.js";
 import { Metrics } from "./Metrics.js";
 import { OptimizerPanel } from "./OptimizerPanel.js";
+import { Segmented } from "./Segmented.js";
 import { WindPanel, type WindOverride } from "./WindPanel.js";
 import { WindTimeline } from "./WindTimeline.js";
 import { scanForecast } from "./forecastScan.js";
@@ -39,6 +41,13 @@ const SCAN_CONFIG: ScanConfig = {
 // imediato), muitas ao assentar (métricas estáveis, ~40 ms diferido).
 const FIELD_PARTICLES_DRAG = 3000;
 const FIELD_PARTICLES_REFINE = 32000;
+/** Lado maior do heatmap do campo, px (mostrado ao tamanho nativo — sem esticar). */
+const FIELD_PX = 640;
+
+const VIEW_OPTIONS = [
+  { value: "campo", label: "Campo" },
+  { value: "diagnostico", label: "Diagnóstico" },
+] as const;
 
 type WeatherState =
   | { status: "loading" }
@@ -162,8 +171,8 @@ export function App() {
   );
   const fieldColor = useMemo(() => dataRange(field.grid.data), [field]);
   const fieldAspect = field.grid.cols / field.grid.rows;
-  const fieldW = fieldAspect >= 1 ? 460 : Math.round(460 * fieldAspect);
-  const fieldH = fieldAspect >= 1 ? Math.round(460 / fieldAspect) : 460;
+  const fieldW = fieldAspect >= 1 ? FIELD_PX : Math.round(FIELD_PX * fieldAspect);
+  const fieldH = fieldAspect >= 1 ? Math.round(FIELD_PX / fieldAspect) : FIELD_PX;
 
   // Varredura horária (modelo) — diferida para não bloquear o heatmap ao mexer.
   const hours = useMemo(
@@ -197,69 +206,89 @@ export function App() {
     setSetup((prev) => ({ ...prev, faixaBearingDeg: c.orientation, spacing: c.spacing, faixaOffset: c.offset }));
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Footprint de rega por canhão</h1>
-        <p className="sub">
-          {DEFAULT_MACHINE.name} · vento real via Open-Meteo · campo finito + janelas do modelo
-        </p>
-      </header>
-
-      <div className="layout">
-        <aside className="panel">
-          <LocationSearch current={location} onSelect={setLocation} />
-          <WindPanel
-            effective={effWind}
-            status={currentStatus}
-            real={real}
-            override={override}
-            loading={weather.status === "loading"}
-            error={weather.status === "error" ? weather.message : null}
-            onToggleOverride={onToggleOverride}
-            onOverrideChange={(patch) => setOverride((prev) => ({ ...prev, ...patch }))}
-          />
-          <Controls setup={setup} onChange={(patch) => setSetup((prev) => ({ ...prev, ...patch }))} />
-        </aside>
-
-        <main className="panel main-panel">
-          <div className="view-toggle">
-            <button className={view === "campo" ? "active" : ""} onClick={() => setView("campo")}>
-              Campo
-            </button>
-            <button
-              className={view === "diagnostico" ? "active" : ""}
-              onClick={() => setView("diagnostico")}
-            >
-              Diagnóstico
-            </button>
-            {view === "campo" && fieldPending && <span className="refining">a refinar…</span>}
+    <>
+      <Backdrop grid={field.grid} colorMin={fieldColor.min} colorMax={fieldColor.max} />
+      <div className="app">
+        <header className="toolbar glass">
+          <div className="toolbar-brand">
+            <svg className="brand-mark" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2.2c-3.6 4.6-6.6 8.3-6.6 12a6.6 6.6 0 0 0 13.2 0c0-3.7-3-7.4-6.6-12z" fill="currentColor" />
+              <path d="M8.9 15.1a3.2 3.2 0 0 0 3.1 3" fill="none" stroke="var(--on-accent)" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <div>
+              <h1>regamisto</h1>
+              <span className="toolbar-sub">Apoio à decisão de rega por canhão</span>
+            </div>
           </div>
+          <Segmented label="Vista" value={view} options={VIEW_OPTIONS} onChange={setView} />
+          <LocationSearch current={location} onSelect={setLocation} />
+        </header>
+
+        <div className="layout">
+          <aside className="sidebar glass" aria-label="Vento e configuração">
+            <WindPanel
+              effective={effWind}
+              real={real}
+              override={override}
+              loading={weather.status === "loading"}
+              error={weather.status === "error" ? weather.message : null}
+              onToggleOverride={onToggleOverride}
+              onOverrideChange={(patch) => setOverride((prev) => ({ ...prev, ...patch }))}
+            />
+            <Controls
+              setup={setup}
+              machineName={DEFAULT_MACHINE.name}
+              onChange={(patch) => setSetup((prev) => ({ ...prev, ...patch }))}
+            />
+          </aside>
+
+          <main className="content">
+            <WindTimeline
+              hours={hours}
+              evals={evals}
+              block={block}
+              now={currentStatus}
+              positionHours={deferredSetup.positionHours}
+              loading={weather.status === "loading"}
+            />
 
           {view === "campo" ? (
             <>
-              <FieldMetrics metrics={field.metrics} />
-              <div className="map-row">
-                <figure className="map-fig">
-                  <figcaption>
-                    Campo {Math.round(setup.fieldWidth)}×{Math.round(setup.fieldLength)} m ·{" "}
-                    {field.metrics.faixas} faixas (S = {Math.round(setup.spacing)} m)
-                    <small>margem a cinzento = fora do contorno (desperdício)</small>
-                  </figcaption>
-                  <GridHeatmap
-                    grid={field.grid}
-                    colorMin={fieldColor.min}
-                    colorMax={fieldColor.max}
-                    fieldRect={field.fieldRect}
-                    width={fieldW}
-                    height={fieldH}
-                  />
-                </figure>
-                <Legend />
-              </div>
-              <p className="axis-note">
-                horizontal = transversal às faixas · vertical = ao longo das faixas · contorno branco
-                = limite do campo
-              </p>
+              <section className="card" aria-labelledby="field-card-h">
+                <div className="card-head">
+                  <div>
+                    <h2 id="field-card-h">
+                      Campo {Math.round(setup.fieldWidth)} × {Math.round(setup.fieldLength)} m
+                    </h2>
+                    <p className="card-sub">
+                      {field.metrics.faixas} faixas a {Math.round(setup.spacing)} m · rumo{" "}
+                      {Math.round(setup.faixaBearingDeg)}° · métricas dentro do contorno
+                    </p>
+                  </div>
+                  <span className="refining" aria-live="polite">
+                    {fieldPending ? "A refinar…" : ""}
+                  </span>
+                </div>
+                <FieldMetrics metrics={field.metrics} />
+                <div className="map-row">
+                  <figure className="map-fig">
+                    <GridHeatmap
+                      grid={field.grid}
+                      colorMin={fieldColor.min}
+                      colorMax={fieldColor.max}
+                      fieldRect={field.fieldRect}
+                      width={fieldW}
+                      height={fieldH}
+                      label={`Mapa de deposição do campo ${Math.round(setup.fieldWidth)} por ${Math.round(setup.fieldLength)} m; a margem esbatida é água que cai fora do campo`}
+                    />
+                  </figure>
+                  <Legend />
+                </div>
+                <p className="axis-note">
+                  Horizontal: transversal às faixas · vertical: ao longo das faixas · contorno branco:
+                  limite do campo · margem esbatida: água desperdiçada fora do campo
+                </p>
+              </section>
               <OptimizerPanel
                 base={{
                   width: setup.fieldWidth,
@@ -279,51 +308,54 @@ export function App() {
               />
             </>
           ) : (
-            <>
-              <Metrics
-                cu={result.cu}
-                du={result.du}
-                meanDepth={result.meanDepth}
-                loss={result.loss}
-                status={currentStatus}
-              />
+            <section className="card" aria-labelledby="diag-card-h">
+              <div className="card-head">
+                <div>
+                  <h2 id="diag-card-h">Diagnóstico da distorção pelo vento</h2>
+                  <p className="card-sub">
+                    Faixas infinitas a {Math.round(setup.spacing)} m, sem efeitos de bordo · mesma escala
+                    de cor nos dois mapas
+                  </p>
+                </div>
+              </div>
+              <Metrics cu={result.cu} du={result.du} meanDepth={result.meanDepth} loss={result.loss} />
               <div className="map-row">
                 <figure className="map-fig">
                   <figcaption>
                     Uma passagem isolada
-                    <small>diagnóstico da distorção pelo vento</small>
+                    <small>Forma do molhado deformada pelo vento</small>
                   </figcaption>
                   <GridHeatmap
                     grid={result.passGrid}
                     colorMin={result.colorMin}
                     colorMax={result.colorMax}
                     windVec={result.windVec}
+                    label="Mapa de deposição de uma passagem isolada, com a seta do vento"
                   />
                 </figure>
                 <figure className="map-fig">
                   <figcaption>
-                    Faixas infinitas (S = {Math.round(setup.spacing)} m)
-                    <small>sobreposição periódica das passagens</small>
+                    Faixas sobrepostas
+                    <small>Soma periódica das passagens (S = {Math.round(setup.spacing)} m)</small>
                   </figcaption>
                   <GridHeatmap
                     grid={result.fieldGrid}
                     colorMin={result.colorMin}
                     colorMax={result.colorMax}
                     faixaSpacing={setup.spacing}
+                    label="Mapa de deposição das faixas sobrepostas, com as linhas de centro tracejadas"
                   />
                 </figure>
                 <Legend />
               </div>
               <p className="axis-note">
-                horizontal = x (marcha) · vertical = y (transversal) · mesma escala de cor nas duas
-                vistas
+                Horizontal: x, direção de marcha · vertical: y, transversal às faixas
               </p>
-            </>
+            </section>
           )}
-
-          <WindTimeline hours={hours} evals={evals} block={block} />
-        </main>
+          </main>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

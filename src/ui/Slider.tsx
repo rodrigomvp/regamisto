@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 interface SliderProps {
   label: string;
   /** Valor em SI (estado interno). */
@@ -14,7 +16,11 @@ interface SliderProps {
   onChange: (value: number) => void;
 }
 
-/** Slider rotulado com leitura de valor. Tudo em SI; só a UI arredonda/converte. */
+/**
+ * Slider rotulado com leitura de valor. Tudo em SI; só a UI arredonda/converte.
+ * O trilho preenche até ao polegar (`--fill`); o polegar ganha aspeto de vidro
+ * só enquanto é arrastado (a exceção das HIG para controlos transitórios).
+ */
 export function Slider({
   label,
   value,
@@ -28,12 +34,15 @@ export function Slider({
   onChange,
 }: SliderProps) {
   const shown = (value * displayScale).toFixed(decimals);
+  const fill = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const style = { "--fill": `${Math.min(100, Math.max(0, fill))}%` } as CSSProperties;
   return (
     <label className={`slider${disabled ? " is-disabled" : ""}`}>
       <span className="slider-head">
         <span className="slider-label">{label}</span>
         <span className="slider-value">
-          {shown} {unit}
+          {shown}
+          <small> {unit}</small>
         </span>
       </span>
       <input
@@ -43,6 +52,8 @@ export function Slider({
         step={step}
         value={value}
         disabled={disabled}
+        style={style}
+        aria-valuetext={`${shown} ${unit}`}
         onChange={(e) => onChange(Number(e.target.value))}
       />
     </label>

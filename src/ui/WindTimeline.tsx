@@ -2,6 +2,8 @@ import type { HourEvaluation, RecommendedBlock, WindowStatus } from "../model/in
 import type { HourlyWind } from "../weather/openMeteo.js";
 import { compassLabel } from "../weather/wind.js";
 import { STATUS_META } from "./status.js";
+import { StatusGlyph } from "./StatusGlyph.js";
+import { WindArrow } from "./WindArrow.js";
 
 interface WindTimelineProps {
   hours: HourlyWind[];
@@ -9,6 +11,12 @@ interface WindTimelineProps {
   evals: HourEvaluation[];
   /** Bloco recomendado (null se nenhum atinge a duração da posição). */
   block: RecommendedBlock | null;
+  /** Classificação das condições efetivas agora (vento real ou manual). */
+  now: WindowStatus;
+  /** Duração pedida para uma posição de rega, h. */
+  positionHours: number;
+  /** A previsão ainda está a carregar. */
+  loading: boolean;
 }
 
 /** Etiqueta de hora "22h" a partir do ISO local. */
@@ -25,68 +33,109 @@ function dayOffset(hours: HourlyWind[], idx: number): number {
   return Math.round((b.getTime() - a.getTime()) / 86_400_000);
 }
 
-/** Etiqueta de hora com marca de dia seguinte: "14h(+1)". */
-function labelAt(hours: HourlyWind[], idx: number): string {
-  const clamped = Math.min(idx, hours.length - 1);
-  const off = dayOffset(hours, idx);
-  return `${hourLabel(hours[clamped]!.time)}${off > 0 ? `(+${off})` : ""}`;
+/** "hoje" / "amanhã" / "daqui a N dias". */
+function dayWord(offset: number): string {
+  if (offset <= 0) return "hoje";
+  if (offset === 1) return "amanhã";
+  return `daqui a ${offset} dias`;
 }
 
-/** Texto do bloco recomendado (baseado no modelo). */
-function blockSummary(hours: HourlyWind[], block: RecommendedBlock | null): string {
-  if (!block) return "Sem bloco aceitável para a duração pedida";
-  const start = labelAt(hours, block.startIdx);
-  const end = labelAt(hours, block.endIdx); // exclusivo
-  const du = block.avgDu.toFixed(2);
-  const loss = (block.avgLoss * 100).toFixed(0);
-  return `Melhor janela: ${start}–${end} (${block.hours} h) · DU ${du} · perda ${loss}%`;
+/** Hora de fim exclusiva (pode cair uma hora depois da última da lista). */
+function endLabel(hours: HourlyWind[], endIdx: number): string {
+  if (endIdx < hours.length) return hourLabel(hours[endIdx]!.time);
+  const last = Number(hours[hours.length - 1]!.time.slice(11, 13));
+  return `${String((last + 1) % 24).padStart(2, "0")}h`;
 }
 
-/** Linha temporal das próximas 24 h, colorida pela classificação do modelo. */
-export function WindTimeline({ hours, evals, block }: WindTimelineProps) {
-  if (hours.length === 0) return null;
+/** Frase do bloco recomendado: "amanhã, 10h–22h". */
+function blockWhen(hours: HourlyWind[], block: RecommendedBlock): string {
+  const d0 = dayOffset(hours, block.startIdx);
+  const d1 = dayOffset(hours, block.endIdx - 1);
+  const start = hourLabel(hours[block.startIdx]!.time);
+  const end = endLabel(hours, block.endIdx);
+  return d0 === d1 ? `${dayWord(d0)}, ${start}–${end}` : `${dayWord(d0)} ${start} – ${dayWord(d1)} ${end}`;
+}
+
+/** Bloco de decisão: condições agora + melhor janela + linha temporal das 24 h. */
+export function WindTimeline({ hours, evals, block, now, positionHours, loading }: WindTimelineProps) {
+  const nowMeta = STATUS_META[now];
 
   return (
-    <div className="timeline">
-      <div className="timeline-head">
-        <h2>Próximas 24 h</h2>
-        <span className="timeline-window">{blockSummary(hours, block)}</span>
-      </div>
-      <div className="timeline-track">
-        {hours.map((h, i) => {
-          const status: WindowStatus = evals[i]?.status ?? "red";
-          const meta = STATUS_META[status];
-          const inBlock = block != null && i >= block.startIdx && i < block.endIdx;
-          const du = evals[i]?.du;
-          return (
-            <div
-              key={h.time}
-              className={`timeline-cell${inBlock ? " in-block" : ""}`}
-              title={`${hourLabel(h.time)} · ${h.windSpeed.toFixed(1)} m/s ${compassLabel(
-                h.windDirection,
-              )} · DU ${du != null ? du.toFixed(2) : "—"} · ${meta.label}`}
-            >
-              <span className="cell-hour">{hourLabel(h.time)}</span>
-              <span
-                className="cell-arrow"
-                style={{ transform: `rotate(${h.windDirection + 180}deg)` }}
-              >
-                ↑
-              </span>
-              <span className="cell-speed">{h.windSpeed.toFixed(1)}</span>
-              <span className="cell-dot" style={{ background: meta.color }} />
-            </div>
-          );
-        })}
-      </div>
-      <div className="timeline-legend">
-        {(["green", "yellow", "red"] as const).map((s) => (
-          <span key={s}>
-            <i style={{ background: STATUS_META[s].color }} /> {STATUS_META[s].label}
+    <section className="decision" aria-labelledby="decision-h">
+      <div className="decision-head">
+        <div className="decision-now">
+          <span className="eyebrow" id="decision-h">
+            Regar agora?
           </span>
-        ))}
-        <span className="legend-note">classificação pelo modelo (DU + perda)</span>
+          <span className="decision-verdict">
+            <StatusGlyph status={now} size={22} />
+            {nowMeta.label}
+          </span>
+        </div>
+        <div className="decision-window">
+          <span className="eyebrow">Melhor janela para uma posição de {positionHours} h</span>
+          {loading ? (
+            <span className="decision-when is-muted">A obter a previsão…</span>
+          ) : hours.length === 0 ? (
+            <span className="decision-when is-muted">Sem previsão disponível</span>
+          ) : block ? (
+            <>
+              <span className="decision-when">{blockWhen(hours, block)}</span>
+              <span className="decision-detail">
+                {block.hours} h seguidas · DU médio {block.avgDu.toFixed(2)} · perda{" "}
+                {(block.avgLoss * 100).toFixed(0)}%
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="decision-when is-muted">Nenhuma nas próximas 24 h</span>
+              <span className="decision-detail">
+                Experimente uma posição mais curta ou outro rumo das faixas.
+              </span>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+
+      {hours.length > 0 && (
+        <>
+          <ol className="timeline-track" aria-label="Previsão hora a hora">
+            {hours.map((h, i) => {
+              const status: WindowStatus = evals[i]?.status ?? "red";
+              const meta = STATUS_META[status];
+              const inBlock = block != null && i >= block.startIdx && i < block.endIdx;
+              const du = evals[i]?.du;
+              const first = block != null && i === block.startIdx;
+              const last = block != null && i === block.endIdx - 1;
+              const desc = `${hourLabel(h.time)}, ${h.windSpeed.toFixed(1)} m/s de ${compassLabel(
+                h.windDirection,
+              )}, DU ${du != null ? du.toFixed(2) : "—"}, ${meta.label}${inBlock ? ", na janela recomendada" : ""}`;
+              return (
+                <li
+                  key={h.time}
+                  className={`timeline-cell is-${status}${inBlock ? " in-block" : ""}${first ? " block-start" : ""}${last ? " block-end" : ""}`}
+                  title={desc}
+                  aria-label={desc}
+                >
+                  <span className="cell-hour">{hourLabel(h.time)}</span>
+                  <WindArrow fromDeg={h.windDirection} size={13} />
+                  <span className="cell-speed">{h.windSpeed.toFixed(1)}</span>
+                  <StatusGlyph status={status} size={12} />
+                </li>
+              );
+            })}
+          </ol>
+          <div className="timeline-legend" aria-hidden="true">
+            {(["green", "yellow", "red"] as const).map((s) => (
+              <span key={s}>
+                <StatusGlyph status={s} size={12} /> {STATUS_META[s].label}
+              </span>
+            ))}
+            <span className="legend-block">Janela recomendada</span>
+            <span className="legend-note">vento em m/s · classificação pelo modelo (DU + perda)</span>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

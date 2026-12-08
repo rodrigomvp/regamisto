@@ -1,6 +1,6 @@
 import { Slider } from "./Slider.js";
-import { STATUS_META } from "./status.js";
-import type { WindowStatus } from "../model/index.js";
+import { Switch } from "./Switch.js";
+import { WindArrow } from "./WindArrow.js";
 import type { CurrentWind } from "../weather/openMeteo.js";
 import { compassLabel, type Wind } from "../weather/wind.js";
 
@@ -14,8 +14,6 @@ export interface WindOverride {
 interface WindPanelProps {
   /** Vento efetivo (real ou manual) usado na simulação. */
   effective: Wind;
-  /** Estado das condições atuais segundo o modelo (DU + perda). */
-  status: WindowStatus;
   /** Vento real da API (null se indisponível). */
   real: CurrentWind | null;
   override: WindOverride;
@@ -28,7 +26,6 @@ interface WindPanelProps {
 /** Painel do vento: dados reais Open-Meteo + override manual. */
 export function WindPanel({
   effective,
-  status,
   real,
   override,
   loading,
@@ -36,20 +33,15 @@ export function WindPanel({
   onToggleOverride,
   onOverrideChange,
 }: WindPanelProps) {
-  const meta = STATUS_META[status];
-  const source = override.enabled ? "manual" : real ? "Open-Meteo (atual)" : "sem dados — manual";
+  const source = override.enabled
+    ? "Definido manualmente"
+    : real
+      ? `Open-Meteo, agora · rajadas até ${real.windGust.toFixed(0)} m/s`
+      : "Sem dados meteorológicos — defina o vento manualmente";
 
   return (
-    <div className="wind-panel">
-      <div className="wind-head">
-        <h2>Vento</h2>
-        <span className="status-badge" style={{ background: meta.color }}>
-          {meta.label}
-        </span>
-      </div>
-
-      {loading && <div className="location-hint">a carregar vento…</div>}
-      {error && <div className="location-hint error">{error}</div>}
+    <section className="side-section wind-panel" aria-labelledby="wind-h">
+      <h2 id="wind-h">Vento</h2>
 
       <div className="wind-current">
         <span className="wind-speed">
@@ -57,34 +49,20 @@ export function WindPanel({
           <small> m/s</small>
         </span>
         <span className="wind-dir">
-          {compassLabel(effective.fromDeg)} · {Math.round(effective.fromDeg)}°
-          <span
-            className="wind-arrow"
-            style={{ transform: `rotate(${effective.fromDeg + 180}deg)` }}
-            title="direção para onde o vento vai"
-          >
-            ↑
-          </span>
+          <WindArrow fromDeg={effective.fromDeg} size={18} />
+          de {compassLabel(effective.fromDeg)} · {Math.round(effective.fromDeg)}°
         </span>
       </div>
-      <div className="wind-source">
-        {source}
-        {!override.enabled && real ? ` · rajada ${real.windGust.toFixed(0)} m/s` : ""}
-      </div>
+      <p className={`side-caption${error ? " is-error" : ""}`} role={error ? "alert" : undefined}>
+        {loading ? "A obter o vento atual…" : error ? `${error}. Pode definir o vento manualmente.` : source}
+      </p>
 
-      <label className="override-toggle">
-        <input
-          type="checkbox"
-          checked={override.enabled}
-          onChange={(e) => onToggleOverride(e.target.checked)}
-        />
-        Override manual
-      </label>
+      <Switch label="Definir vento manualmente" checked={override.enabled} onChange={onToggleOverride} />
 
       {override.enabled && (
-        <>
+        <div className="wind-override">
           <Slider
-            label="Velocidade do vento"
+            label="Velocidade"
             value={override.windSpeed}
             min={0}
             max={15}
@@ -102,8 +80,8 @@ export function WindPanel({
             unit="°"
             onChange={(windFromDeg) => onOverrideChange({ windFromDeg })}
           />
-        </>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

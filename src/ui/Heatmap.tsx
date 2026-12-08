@@ -15,6 +15,8 @@ interface GridHeatmapProps {
   fieldRect?: { xMin: number; xMax: number; yMin: number; yMax: number };
   width?: number;
   height?: number;
+  /** Descrição para leitores de ecrã. */
+  label?: string;
 }
 
 /**
@@ -31,6 +33,7 @@ export function GridHeatmap({
   fieldRect,
   width = 360,
   height = 360,
+  label = "Mapa de deposição de água",
 }: GridHeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -109,7 +112,16 @@ export function GridHeatmap({
     if (windVec) drawWindArrow(ctx, windVec);
   }, [grid, colorMin, colorMax, windVec, faixaSpacing, fieldRect, width, height]);
 
-  return <canvas ref={canvasRef} width={width} height={height} className="heatmap-canvas" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      className="heatmap-canvas"
+      role="img"
+      aria-label={label}
+    />
+  );
 }
 
 function line(ctx: CanvasRenderingContext2D, py: number, width: number) {
@@ -122,20 +134,24 @@ function line(ctx: CanvasRenderingContext2D, py: number, width: number) {
 /** Desenha uma seta a indicar para onde o vento vai (referencial do terreno). */
 function drawWindArrow(ctx: CanvasRenderingContext2D, windVec: Vec2) {
   const speed = Math.hypot(windVec.x, windVec.y);
-  const cx = 46;
-  const cy = 46;
+  const cx = 56;
+  const cy = 50;
   ctx.save();
-  ctx.fillStyle = "rgba(15,23,42,0.7)";
-  ctx.fillRect(8, 8, 120, 70);
-  ctx.strokeStyle = "rgba(255,255,255,0.85)";
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.fillText("vento →", 12, 22);
+  // Placa escura a 55% (as HIG sugerem ~35% sobre conteúdo claro; o viridis
+  // amarelo pede um pouco mais para o texto branco passar 4.5:1).
+  ctx.fillStyle = "rgba(10,12,16,0.55)";
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 96, 72, 10);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.92)";
+  ctx.fillStyle = "rgba(255,255,255,0.96)";
+  ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText("Vento", 16, 24);
   if (speed > 1e-3) {
     // x = Este (direita), y = Norte; no ecrã y cresce para baixo → dy = −vy.
     const ux = windVec.x / speed;
     const uy = -windVec.y / speed;
-    const len = 24;
+    const len = 20;
     const ex = cx + ux * len;
     const ey = cy + uy * len;
     ctx.lineWidth = 2.5;
@@ -151,7 +167,7 @@ function drawWindArrow(ctx: CanvasRenderingContext2D, windVec: Vec2) {
     ctx.closePath();
     ctx.fill();
   } else {
-    ctx.fillText("calmo", 36, 50);
+    ctx.fillText("Calmo", 38, 56);
   }
   ctx.restore();
 }
