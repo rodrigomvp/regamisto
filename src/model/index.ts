@@ -10,3 +10,5 @@ export * from "./thresholds.js";
 export * from "./window.js";
 export * from "./field2d.js";
 export * from "./score.js";
+export * from "./designWind.js";
+export * from "./optimize.js";

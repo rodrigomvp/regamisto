@@ -24,8 +24,12 @@ export interface ScoreWeights {
   waste: number;
 }
 
-/** Pesos por omissão: uniformidade e cobertura premeiam, desperdício penaliza. */
-export const DEFAULT_SCORE_WEIGHTS: ScoreWeights = { du: 0.45, coverage: 0.4, waste: 0.3 };
+/**
+ * Pesos por omissão. O DU é DOMINANTE de propósito: uma recomendação que
+ * maximize cobertura encharcando o campo (muita água, pouca uniformidade) é má.
+ * A cobertura e o desperdício afinam entre layouts de DU semelhante.
+ */
+export const DEFAULT_SCORE_WEIGHTS: ScoreWeights = { du: 0.6, coverage: 0.25, waste: 0.15 };
 
 function clamp01(x: number): number {
   return Math.min(1, Math.max(0, x));

@@ -15,7 +15,8 @@ características da máquina e do campo, o software:
 
 1. prevê como o vento **distorce o footprint** (zona molhada) do canhão;
 2. estima a **uniformidade** (CU e DU) e mostra as faixas secas/encharcadas;
-3. recomenda **quando regar** e **com que setup** (pressão, espaçamento, janela).
+3. recomenda **quando regar** e **com que layout** (orientação, espaçamento,
+   offset, janela).
 
 **Decisão de âmbito fundamental:** o produto **aconselha, não atua**. Não
 controla a máquina em tempo real (ver DECISIONS.md). Tudo é software de decisão.
@@ -26,14 +27,24 @@ de milho disponíveis (região do Mondego) para validação.
 
 ## 2. Estado atual
 
-- **Motor (`src/model/`): completo e validado.** 61 testes Vitest verdes, 6 camadas.
-- **UI: funcional.** Heatmap do campo + **vista de passagem isolada** (diagnóstico
-  da distorção), sliders, CU/DU/aplicação/perda ao vivo.
+- **Motor (`src/model/`): completo e validado.** **100 testes Vitest verdes**,
+  TypeScript estrito. Reúne, por camadas:
+  - **Física validada** (não tocar): `jet`, `radial`, `drift`, `deposit`.
+  - **Faixas infinitas + uniformidade**: `field`, `uniformity`.
+  - **Janelas baseadas no modelo**: `window`, `thresholds`.
+  - **Campo finito**: `field2d` (recorte ao contorno, cobertura, desperdício).
+  - **Otimização de layout (Fase B)**: `score`, `designWind`, `optimize`.
+- **UI: completa.** Duas vistas com toggle — **Campo** (finito, recortado ao
+  contorno, margem/desperdício a cinzento) e **Diagnóstico** (passagem isolada +
+  faixas infinitas). Sliders de setup + campo; CU/DU/cobertura/desperdício ao
+  vivo; **timeline 24h** colorida pela classificação do modelo com **melhor
+  bloco** destacado; **painel de otimização** (Web Worker, cartão de recomendação,
+  curva score-vs-orientação, comparação atual vs recomendado, "Aplicar").
+- **Meteorologia: Open-Meteo integrada** (vento real por localização, override
+  manual, e vento predominante da previsão como *vento de projeto*).
 - **Validação física: feita.** A distorção pelo vento reproduz o comportamento
   real (encurtamento a barlavento, alongamento a sotavento; o crescente roda
   coerentemente com a direção; simétrico a vento 0). Ver DECISIONS.md (Validação).
-- **Meteorologia: Open-Meteo integrada** (vento real por localização, com
-  override manual).
 - **Repo:** conta GitHub pessoal.
 
 ## 3. Modelo (resumo — detalhe no PDF)
@@ -47,53 +58,87 @@ de milho disponíveis (região do Mondego) para validação.
 | Intensidade | `I(r) = Q*g(r)/(Phi*r)`  <- o fator `1/r` é físico |
 | Perfil de passagem | `D(y) = (1/u)*integral I(sqrt(x^2+y^2)) dx` |
 | Perdas (WDEL) | `perda(w) = clamp(L0 + L1*w, 0, 0.4)` |
-| Campo | `z(y) = soma_k D_ef(y - k*S)` |
+| Campo (infinito) | `z(y) = soma_k D_ef(y - k*S)` |
 | Uniformidade | `CU = 100*(1 - soma|z_i-z_med|/soma z_i)` · `DU = z_med(1/4 seco)/z_med` |
 
 **Implementação = método de partículas** (versão numérica dos integrais):
 amostra pontos com `r ~ g(r)`, desloca por `Delta(r)`, acumula numa grelha. O perfil
-e o `1/r` emergem da densidade de partículas. **Não tocar no model/ já validado**
-a não ser para reutilizar funções.
+e o `1/r` emergem da densidade de partículas.
+
+**Campo finito (`field2d`):** passagens de **comprimento finito** (com início e
+fim) num retângulo; a grelha 2D cobre o campo **+ margem** (o canhão molha para
+fora). Recorta-se ao contorno para as métricas. Efeitos de bordo **reais**: topos
+sub-aplicados (passagem finita) e faixas de fronteira incompletas (S não divide a
+largura, ou faixa de fora sem vizinha). Métricas: `CU`, `DU`, **cobertura** (% da
+área ≥ limiar, default = metade da dose alvo), **desperdício** (água fora do
+contorno / aplicada). Teste-mestre: `depositado_dentro + desperdício_fora =
+aplicado*(1-perda)`.
+
+**Score (Fase B, `score`):** `score = w_du·DU + w_cov·cobertura +
+w_waste·(1-desperdício)`, normalizado em [0,1]. **DU dominante** de propósito
+(`0.6 / 0.25 / 0.15`) — encharcar para maximizar cobertura é mau. Pesos afináveis.
+
+**Otimização (`optimize`):** varre **orientação × S × offset** para um **vento de
+projeto** e maximiza o score. Busca **coarse-to-fine** (grosseiro 15° com poucas
+partículas → refina o S → curva limpa de orientação com S/offset fixos → só o
+vencedor a alta fidelidade). Devolve melhor combo, ranking top-N e a **curva
+score-vs-orientação**. Corre em **Web Worker** com progresso.
+
+**Não tocar na física já validada** (`jet/radial/drift/deposit`, e por extensão
+`field/uniformity`) a não ser para **reutilizar** funções — as camadas novas
+(`window`, `field2d`, `optimize`) reutilizam-nas sem as alterar.
 
 **Parâmetros calibráveis:** `theta = (kappa, p, L0, L1)`. Forma `(m, n)` fixa-se da
 ficha do canhão. *Priors*: `p~0.5`, `kappa~2-3`, `L0~0.10`, `L1~0.03`.
 
-## 4. Lógica das janelas de rega
+## 4. Lógica das janelas de rega (implementada)
 
-Uma hora é boa se a rega nela **for uniforme** e **não desperdiçar** água. Dois
-níveis (ver DECISIONS.md, secção Janelas):
+Uma hora é boa se a rega nela **for uniforme** e **não desperdiçar** água. A
+classificação é **baseada no modelo** (a antiga por velocidade bruta foi
+substituída): para cada hora da previsão corre-se o **mesmo pipeline** que
+alimenta o CU/DU ao vivo (`deposit → D(y) → field → uniformity + perda`), com o
+vento dessa hora **relativo ao rumo das faixas**, e classifica-se:
 
-- **Nível simples (legado):** classificar por velocidade de vento bruta. Cego à
-  direção e às perdas.
-- **Nível baseado no modelo (alvo):** para cada hora da previsão, correr o modelo
-  com o setup do utilizador -> obter **DU e perda% previstos** -> classificar:
+| Classe | Critério |
+|--------|----------|
+| Verde | DU >= 0.85 **e** perda <= 0.15 |
+| Amarelo | DU em [0.70, 0.85) **ou** perda em (0.15, 0.25] |
+| Vermelho | DU < 0.70 **ou** perda > 0.25 |
 
-  | Classe | Critério |
-  |--------|----------|
-  | Verde | DU >= 0.85 **e** perda <= 0.15 |
-  | Amarelo | DU em [0.70, 0.85) **ou** perda em (0.15, 0.25] |
-  | Vermelho | DU < 0.70 **ou** perda > 0.25 |
+Limiares centralizados em `src/model/thresholds.ts` (afináveis com dados de campo).
 
-  Limiares centralizados em `src/model/thresholds.ts` (afináveis com dados de campo).
+- **Recomendação = melhor bloco contíguo** (`bestBlock`) de horas aceitáveis com
+  duração >= à **duração de uma posição de rega** (não horas verdes soltas): menos
+  amarelas primeiro (verde conta sempre, amarelo só se necessário), depois mais
+  longo, depois melhor DU médio.
 
-- **Recomendação = melhor bloco contíguo** de horas aceitáveis com duração >= à
-  **duração de uma posição de rega** (não horas verdes soltas).
+**Nota honesta:** um vento de través **estável** sobretudo *translada* o campo
+periódico (cancela-se na sobreposição), por isso a direção entra no DU de forma
+**gradual**; a velocidades moderadas quem manda no vermelho é a **perda (WDEL)**,
+que no v1 depende só do módulo. Melhoria futura: perda dependente da direção.
 
 ## 5. Stack e estrutura
 
 - **Frontend:** React + TypeScript (Vite). **Motor:** TypeScript puro em
   `src/model/`, **funções puras e testáveis**, independentes do React.
 - **Heatmap:** `<canvas>` 2D. **Meteorologia:** Open-Meteo (sem chave).
-- **Backend:** nenhum no MVP (configs em JSON local / `localStorage`).
+  **Otimizador:** Web Worker. **Backend:** nenhum no MVP.
 
 ```
 src/
-  model/       # motor puro + testes: jet, radial, drift, deposit, field,
-               # uniformity, window, thresholds, types
-  weather/     # cliente Open-Meteo (conversão de direção fica AQUI, num só sítio)
-  ui/          # React: sliders, heatmap, vista de passagem isolada, timeline 24h
-  data/        # perfis de canhão (tabelas do fabricante) em JSON
-docs/          # modelo_footprint_rega.pdf, DECISIONS.md
+  model/     # motor puro + testes:
+             #   física: jet, radial, drift, deposit
+             #   faixas infinitas: field, uniformity
+             #   janelas: window (+ relativeWindVector, evaluateUniformity), thresholds
+             #   campo finito: field2d
+             #   otimização: score, designWind, optimize
+             #   types, index
+  weather/   # cliente Open-Meteo (openMeteo) + compassLabel (wind)
+  ui/        # React: App, Controls/Slider, Heatmap, Legend, Metrics/FieldMetrics,
+             #   LocationSearch, WindPanel, WindTimeline, OptimizerPanel/ScoreChart,
+             #   pipeline (compõe o motor), forecastScan, useOptimizer,
+             #   optimizer.worker, status, colormap, styles.css
+docs/        # modelo_footprint_rega.pdf, DECISIONS.md
 ```
 
 ## 6. Convenções
@@ -101,39 +146,57 @@ docs/          # modelo_footprint_rega.pdf, DECISIONS.md
 - **Unidades SI internamente:** metros, m/s, mm; ângulos em **radianos** no motor
   (graus só na UI). Pressão entra em bar -> Pa (`*1e5`). Caudal `Q` em m^3/s.
 - **Vento — convenção crítica:** a direção meteorológica é a direção **de onde**
-  sopra. O vetor de deriva `w_hat` aponta para onde o vento **vai** = `direção_de + 180`.
-  Definir num único sítio (`weather/`), nunca duplicar.
+  sopra; o vetor de deriva aponta para onde o vento **vai** = `direção_de + 180`.
+  A conversão (agora **relativa ao rumo das faixas**) vive num único sítio,
+  `model/window.ts::relativeWindVector`, e é usada por todo o motor e pela UI.
+  `weather/wind.ts` só tem `compassLabel` (apresentação). **Nunca duplicar.**
 - **Funções puras** no motor (sem estado/efeitos). **TypeScript estrito**, sem `any`.
 - **Arredondar só o que vai para o ecrã**, nunca os cálculos intermédios.
-- **Testes:** o teste-mestre é a **conservação de água** (depositado = aplicado * (1-perda)).
-- **Performance:** na varredura das 24h, usar contagem de partículas reduzida e
-  memoizar por hora; não bloquear a UI. Web Worker só se mesmo necessário.
+- **Teste-mestre:** **conservação de água** — nas faixas infinitas
+  (`depositado = aplicado*(1-perda)`) e no campo finito
+  (`dentro + fora = aplicado*(1-perda)`).
+- **Performance:** grelha 2D é pesada. Varredura das 24h e otimização usam
+  **partículas reduzidas** e refinam depois; o campo finito usa poucas partículas
+  no arraste e refina ao soltar; a otimização corre em **Web Worker**. **Não
+  bloquear a UI**; mostrar progresso.
+- **Ruído Monte-Carlo:** métricas 2D precisam de mais partículas que o perfil 1D
+  colapsado (o 1D soma colunas → muito menos ruído por célula). Ter isto em conta
+  ao comparar CU/DU do campo finito com os das faixas infinitas.
 
-## 7. Inputs do setup
+## 7. Inputs
 
-Vento (velocidade/direção, da API ou manual), **rumo das faixas** (graus),
-espaçamento `S`, pressão, velocidade de marcha `u`, **duração da posição** (horas).
+- **Vento:** velocidade/direção (Open-Meteo ou manual) + **vento de projeto**
+  (atual ou predominante das próximas 24h) para a otimização.
+- **Setup:** pressão, velocidade de marcha `u`, espaçamento `S`, **rumo das
+  faixas** (graus), **duração da posição** (horas).
+- **Campo:** largura (transversal), comprimento (ao longo), **offset da 1.ª
+  faixa**, **dose alvo** (mm).
 
 ## 8. Roadmap
 
-- [x] Motor completo + testado (6 camadas, 61 testes)
-- [x] Heatmap + sliders + CU/DU ao vivo + vista de passagem isolada
+- [x] Motor completo + testado (100 testes)
+- [x] Heatmap + sliders + CU/DU ao vivo + vistas Campo/Diagnóstico (toggle)
 - [x] Validação física da distorção pelo vento
-- [x] Integração Open-Meteo
-- [ ] Janelas baseadas no modelo + melhor bloco contíguo  <- **a fazer**
-- [ ] Camada de recomendação de setup (sugerir pressão/S/janela que maximizam DU)
+- [x] Integração Open-Meteo (real + override + vento de projeto)
+- [x] Janelas baseadas no modelo + melhor bloco contíguo
+- [x] Campo finito + métricas recortadas (CU/DU/cobertura/desperdício)
+- [x] Otimizador de layout (Fase B): orientação/S/offset, coarse-to-fine, Web Worker
 - [ ] Ferramenta de calibração (importar medições de balde, ajustar `theta` por SSE)
 - [ ] Validação de campo com os contactos-piloto
+- [ ] (opcional) Perda WDEL dependente da direção (o través penaliza mais)
 
 ## 9. Glossário
 
 `P` pressão · `v0` veloc. de saída · `R0` raio s/ vento · `Q` caudal · `Phi` setor ·
 `g(r)` densidade radial · `m,n` forma · `I(r)` intensidade · `u` veloc. de marcha ·
 `D(y)` profundidade transversal · `w,w_hat` vento · `Delta(r)` deriva · `kappa,p` deriva ·
-`L0,L1` perda · `S` espaçamento · `z(y)` aplicação no campo · `CU`/`DU` uniformidade ·
-`theta` vetor a calibrar.
+`L0,L1` perda · `S` espaçamento · `offset` deslocamento da 1.ª faixa ·
+`z(y)` aplicação no campo · `CU`/`DU` uniformidade · `cobertura` (% ≥ limiar) ·
+`desperdício` (fora/aplicado) · `score` (objetivo da otimização, DU dominante) ·
+`vento de projeto` (vento usado para otimizar) · `theta` vetor a calibrar.
 
-## 10. Comandos 
- npm run dev (arrancar) 
- pm test (testes) 
- npm run build (produção)
+## 10. Comandos
+
+- `npm run dev` (arrancar)
+- `npm test` (testes)
+- `npm run build` (produção)

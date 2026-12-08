@@ -15,6 +15,8 @@ import type {
   Grid,
   LossParams,
   MachineProfile,
+  OptimizeParams,
+  OptimizeRanges,
   Vec2,
 } from "../model/index.js";
 
@@ -192,6 +194,41 @@ export interface FieldSimInputs {
   targetDose: number;
   /** Partículas por passagem (reduzir durante o arraste, refinar ao soltar). */
   particlesPerPass: number;
+}
+
+/** Gamas varridas pelo otimizador de layout (Fase B). */
+export const OPTIMIZE_RANGES: OptimizeRanges = {
+  orientation: { min: 0, max: 175, coarseStep: 15, fineStep: 5, refineSpan: 10 },
+  spacing: { min: 40, max: 70, coarseStep: 15, fineStep: 5 },
+  offset: { min: 0, max: 20, step: 10 },
+};
+
+/** Constrói os parâmetros do otimizador a partir do campo/base + vento de projeto. */
+export function buildOptimizeParams(o: {
+  width: number;
+  length: number;
+  pressureBar: number;
+  marchSpeed: number;
+  targetDose: number;
+  designWind: { speed: number; fromDeg: number };
+}): OptimizeParams {
+  return {
+    width: o.width,
+    length: o.length,
+    base: { pressureBar: o.pressureBar, marchSpeed: o.marchSpeed, targetDose: o.targetDose },
+    designWind: o.designWind,
+    ranges: OPTIMIZE_RANGES,
+    config: {
+      machine: DEFAULT_MACHINE,
+      drift: DRIFT_PRIORS,
+      loss: LOSS_PRIORS,
+      coarseParticles: 4000,
+      fineParticles: 20000,
+      gridN: FIELD_GRID_N,
+      seed: SEED,
+      topN: 5,
+    },
+  };
 }
 
 /** Simula o campo finito com o setup atual (Fase A: layout vem dos inputs). */

@@ -5,6 +5,7 @@ import { GridHeatmap } from "./Heatmap.js";
 import { Legend } from "./Legend.js";
 import { LocationSearch, type GeoLocation } from "./LocationSearch.js";
 import { Metrics } from "./Metrics.js";
+import { OptimizerPanel } from "./OptimizerPanel.js";
 import { WindPanel, type WindOverride } from "./WindPanel.js";
 import { WindTimeline } from "./WindTimeline.js";
 import { scanForecast } from "./forecastScan.js";
@@ -188,6 +189,13 @@ export function App() {
   ]);
   const block = useMemo(() => bestBlock(evals, deferredSetup.positionHours), [evals, deferredSetup.positionHours]);
 
+  const forecastSamples = useMemo(
+    () => hours.map((h) => ({ speed: h.windSpeed, fromDeg: h.windDirection })),
+    [hours],
+  );
+  const applyLayout = (c: { orientation: number; spacing: number; offset: number }) =>
+    setSetup((prev) => ({ ...prev, faixaBearingDeg: c.orientation, spacing: c.spacing, faixaOffset: c.offset }));
+
   return (
     <div className="app">
       <header className="app-header">
@@ -252,6 +260,23 @@ export function App() {
                 horizontal = transversal às faixas · vertical = ao longo das faixas · contorno branco
                 = limite do campo
               </p>
+              <OptimizerPanel
+                base={{
+                  width: setup.fieldWidth,
+                  length: setup.fieldLength,
+                  pressureBar: setup.pressureBar,
+                  marchSpeed: setup.marchSpeed,
+                  targetDose: setup.targetDose,
+                }}
+                currentLayout={{
+                  orientation: setup.faixaBearingDeg,
+                  spacing: setup.spacing,
+                  offset: setup.faixaOffset,
+                }}
+                currentWind={effWind}
+                forecast={forecastSamples}
+                onApply={applyLayout}
+              />
             </>
           ) : (
             <>

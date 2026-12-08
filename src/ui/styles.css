@@ -106,6 +106,163 @@ body {
   font-style: italic;
 }
 
+/* Otimizador (Fase B) */
+.optimizer {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #334155;
+}
+
+.optimizer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.optimizer h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.design-wind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.design-wind button {
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.design-wind button.active {
+  background: var(--accent);
+  color: #0b1120;
+  border-color: var(--accent);
+}
+
+.dwind-value {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.optimizer-run {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.run-btn {
+  background: var(--accent);
+  color: #0b1120;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.run-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.progress {
+  flex: 1;
+  height: 6px;
+  background: var(--panel-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+
+.reco-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  background: var(--panel-2);
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.reco-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reco-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.reco-combo {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.reco-metrics {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.reco-metrics b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.apply-btn {
+  margin-left: auto;
+  background: #16a34a;
+  color: #f0fdf4;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.score-chart {
+  width: 100%;
+  height: auto;
+  margin: 4px 0 14px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+
+.compare-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 aside.panel > div + div {
   margin-top: 22px;
   padding-top: 18px;
