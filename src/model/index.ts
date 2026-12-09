@@ -12,3 +12,5 @@ export * from "./field2d.js";
 export * from "./score.js";
 export * from "./designWind.js";
 export * from "./optimize.js";
+export * from "./nelderMead.js";
+export * from "./calibrate.js";

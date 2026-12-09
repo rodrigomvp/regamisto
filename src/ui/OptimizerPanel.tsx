@@ -5,7 +5,7 @@ import { GridHeatmap } from "./Heatmap.js";
 import { ScoreChart } from "./ScoreChart.js";
 import { Segmented } from "./Segmented.js";
 import { WindArrow } from "./WindArrow.js";
-import { buildOptimizeParams, simulateField } from "./pipeline.js";
+import { buildOptimizeParams, simulateField, type ModelParams } from "./pipeline.js";
 import { useOptimizer } from "./useOptimizer.js";
 
 interface LayoutCombo {
@@ -19,6 +19,8 @@ interface OptimizerPanelProps {
   currentLayout: LayoutCombo;
   currentWind: WindSample;
   forecast: WindSample[];
+  /** Parâmetros de deriva/perdas em uso (priors ou calibrados). */
+  params: ModelParams;
   onApply: (combo: LayoutCombo) => void;
 }
 
@@ -38,13 +40,13 @@ function sharedRange(a: Float64Array, b: Float64Array): { min: number; max: numb
 }
 
 /** Fase B: otimizador de layout — vento de projeto, recomendação e comparação. */
-export function OptimizerPanel({ base, currentLayout, currentWind, forecast, onApply }: OptimizerPanelProps) {
+export function OptimizerPanel({ base, currentLayout, currentWind, forecast, params, onApply }: OptimizerPanelProps) {
   const [mode, setMode] = useState<DesignWindMode>("current");
   const { progress, result, run, running } = useOptimizer();
 
   const dWind = useMemo(() => designWind(mode, currentWind, forecast), [mode, currentWind, forecast]);
 
-  const onOptimize = () => run(buildOptimizeParams({ ...base, designWind: dWind }));
+  const onOptimize = () => run(buildOptimizeParams({ ...base, designWind: dWind, params }));
 
   // Comparação sob o vento de projeto do resultado (isola o efeito do layout).
   const compare = useMemo(() => {
@@ -62,7 +64,7 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, onA
         bearingDeg: layout.orientation,
         offset: layout.offset,
         particlesPerPass: 20000,
-      });
+      }, params);
     const cur = mk(currentLayout);
     const rec = mk(result.best);
     const range = sharedRange(cur.grid.data, rec.grid.data);
@@ -70,7 +72,7 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, onA
     const wpx = aspect >= 1 ? 260 : Math.round(260 * aspect);
     const hpx = aspect >= 1 ? Math.round(260 / aspect) : 260;
     return { cur, rec, range, wpx, hpx };
-  }, [result, base, currentLayout]);
+  }, [result, base, currentLayout, params]);
 
   const pct = progress !== null ? Math.round(progress * 100) : 0;
   const applied =

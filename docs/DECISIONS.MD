@@ -105,6 +105,46 @@ com ventos diferentes. A forma `(m, n)` fixa-se da ficha do canhão. Começa-se 
 *priors* e refina-se com os campos-piloto. Isto serve dois fins: melhora o modelo
 e produz a prova social ("previmos a faixa seca, aqui está").
 
+**Implementação (`model/calibrate`, `model/nelderMead`, `data/catchcanCsv`):**
+
+- **Dados = ensaio de carretel (tipo ISO 8224-1):** uma linha de baldes
+  perpendicular à faixa mede `D(y)` de **uma passagem**. Cada ensaio traz pressão,
+  marcha, rumo e vento médio durante a passagem. Convenção: **`y > 0` = à direita
+  do sentido de marcha**.
+- **Kernel determinístico, não Monte-Carlo.** O SSE com partículas aleatórias é
+  ruidoso e o Nelder-Mead perde-se nele. O kernel usa uma rede de Fibonacci fixa
+  (`r` pela CDF inversa de `g`, ângulo quase-aleatório no setor), desloca por
+  `driftVector` e bina em `y` com *cloud-in-cell*. Reutiliza a física sem a tocar;
+  com 60k pontos e `dy = 1 m` fica a < 1 % do `depositPass → collapse` (~1.5 ms por
+  perfil). Os pontos base calculam-se uma vez por ensaio; só a deriva muda.
+- **Projeção variável.** `L0, L1` entram linearmente (`D = (1 - L0 - L1·w)·D_bruto`),
+  por isso, para cada `(kappa, p)`, resolvem-se em forma fechada (mínimos
+  quadrados 2×2 com o prior como ridge, limitados à caixa). O Nelder-Mead só
+  procura em 2D → rápido e robusto. Limites tratados por transformação `sin`.
+- **MAP, não mínimos quadrados puros.** O objetivo soma ao SSE (normalizado pelo
+  σ de medição de cada ensaio, `max(0.5 mm, 10 % da média)`) uma penalização
+  gaussiana em torno dos *priors* (σ: kappa 1.0, p 0.25, L0 0.05, L1 0.02). Com
+  poucos ensaios ou sem vento de través, os parâmetros não identificáveis ficam
+  nos *priors* em vez de derivarem para valores absurdos.
+- **Incerteza honesta.** Covariância de Laplace `(JᵀJ)⁻¹` (Jacobiano por
+  diferenças centrais, incluindo o prior). Cada parâmetro diz se foi fixado
+  **pelos dados**, **em parte**, ou se ficou **no prior** (razão sd/sd_prior), e
+  avisa-se de pares com `|ρ| ≥ 0.9` (ex.: L0–L1 quando todos os ensaios têm vento
+  parecido). O sd de Laplace ignora o erro de discretização do kernel, por isso é
+  otimista (o valor recuperado pode afastar-se mais do que ±1 sd).
+- **Sem *inverse crime*.** Os dados sintéticos (testes e "ensaios de exemplo")
+  geram-se com o `depositPass` original (Monte-Carlo, 400k partículas) + ruído,
+  não com o kernel do ajuste.
+- **CSV:** metadados em linhas `# chave: valor` (pressão, marcha em m/h, rumo,
+  vento, direção), colunas `posicao_m` + `lamina_mm` **ou** `volume_ml` (com o
+  diâmetro do balde). Separador detetado; vírgula decimal aceite.
+- **Na app:** a calibração corre num Web Worker; os parâmetros aplicados guardam-se
+  em `localStorage` e passam a alimentar o mapa, as janelas e o otimizador. Pode
+  sempre repor-se os *priors*.
+- **Limite assumido:** os ensaios têm de ser do canhão definido na app (caudal,
+  alcance, setor, forma). Se a máquina for outra, o erro de forma é absorvido por
+  `theta` e os valores deixam de ter significado físico.
+
 ## Convenções com história
 
 - **Direção do vento:** a meteorologia dá a direção **de onde** sopra; o vetor de

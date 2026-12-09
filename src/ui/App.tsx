@@ -1,5 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { loadActive, PRIOR_ACTIVE, saveActive, type ActiveParams } from "./activeParams.js";
 import { Backdrop } from "./Backdrop.js";
+import { CalibrationPanel } from "./CalibrationPanel.js";
 import { Controls, type Setup } from "./Controls.js";
 import { FieldMetrics } from "./FieldMetrics.js";
 import { GridHeatmap } from "./Heatmap.js";
@@ -13,8 +15,6 @@ import { WindTimeline } from "./WindTimeline.js";
 import { scanForecast } from "./forecastScan.js";
 import {
   DEFAULT_MACHINE,
-  DRIFT_PRIORS,
-  LOSS_PRIORS,
   simulate,
   simulateField,
   type FieldSimInputs,
@@ -27,10 +27,8 @@ import { fetchWind, upcoming, type WindForecast } from "../weather/openMeteo.js"
 const INITIAL_LOCATION: GeoLocation = { lat: 40.2056, lon: -8.4196, label: "Coimbra, Portugal" };
 
 /** Config da varredura: partículas reduzidas (a classificação não precisa do heatmap). */
-const SCAN_CONFIG: ScanConfig = {
+const SCAN_BASE: Omit<ScanConfig, "drift" | "loss"> = {
   machine: DEFAULT_MACHINE,
-  drift: DRIFT_PRIORS,
-  loss: LOSS_PRIORS,
   particles: 6000,
   gridN: 72,
   stripSamples: 120,
@@ -47,6 +45,7 @@ const FIELD_PX = 640;
 const VIEW_OPTIONS = [
   { value: "campo", label: "Campo" },
   { value: "diagnostico", label: "Diagnóstico" },
+  { value: "calibracao", label: "Calibração" },
 ] as const;
 
 type WeatherState =
@@ -54,7 +53,7 @@ type WeatherState =
   | { status: "success"; data: WindForecast }
   | { status: "error"; message: string };
 
-type View = "campo" | "diagnostico";
+type View = "campo" | "diagnostico" | "calibracao";
 
 /** Escala de cor (min–max) dos dados de uma grelha. */
 function dataRange(data: Float64Array): { min: number; max: number } {
@@ -73,6 +72,10 @@ export function App() {
   const [location, setLocation] = useState<GeoLocation>(INITIAL_LOCATION);
   const [weather, setWeather] = useState<WeatherState>({ status: "loading" });
   const [view, setView] = useState<View>("campo");
+  // Parâmetros calibráveis em uso por toda a app (priors ou calibrados, persistidos).
+  const [active, setActive] = useState<ActiveParams>(loadActive);
+  useEffect(() => saveActive(active), [active]);
+  const params = active.params;
   const [override, setOverride] = useState<WindOverride>({
     enabled: false,
     windSpeed: 3,
@@ -130,7 +133,7 @@ export function App() {
     [effWind.speed, effWind.fromDeg, setup.spacing, setup.pressureBar, setup.marchSpeed, setup.faixaBearingDeg],
   );
 
-  const result = useMemo(() => simulate(inputs), [inputs]);
+  const result = useMemo(() => simulate(inputs, params), [inputs, params]);
   const currentStatus = classify(result.du, result.loss);
 
   // Campo finito — pesado. Difere-se e usa-se menos partículas enquanto "pendente".
@@ -163,11 +166,14 @@ export function App() {
   const fieldPending = deferredField !== fieldInputs;
   const field = useMemo(
     () =>
-      simulateField({
-        ...deferredField,
-        particlesPerPass: fieldPending ? FIELD_PARTICLES_DRAG : FIELD_PARTICLES_REFINE,
-      }),
-    [deferredField, fieldPending],
+      simulateField(
+        {
+          ...deferredField,
+          particlesPerPass: fieldPending ? FIELD_PARTICLES_DRAG : FIELD_PARTICLES_REFINE,
+        },
+        params,
+      ),
+    [deferredField, fieldPending, params],
   );
   const fieldColor = useMemo(() => dataRange(field.grid.data), [field]);
   const fieldAspect = field.grid.cols / field.grid.rows;
@@ -188,9 +194,10 @@ export function App() {
       marchSpeed: deferredSetup.marchSpeed,
       faixaBearingDeg: deferredSetup.faixaBearingDeg,
     };
-    return scanForecast(hours, windowSetup, SCAN_CONFIG);
+    return scanForecast(hours, windowSetup, { ...SCAN_BASE, drift: params.drift, loss: params.loss });
   }, [
     hours,
+    params,
     deferredSetup.pressureBar,
     deferredSetup.spacing,
     deferredSetup.marchSpeed,
@@ -238,6 +245,7 @@ export function App() {
             <Controls
               setup={setup}
               machineName={DEFAULT_MACHINE.name}
+              paramsLabel={active.source === "prior" ? "deriva e perdas a priori" : `deriva e perdas calibradas (${active.label})`}
               onChange={(patch) => setSetup((prev) => ({ ...prev, ...patch }))}
             />
           </aside>
@@ -304,10 +312,11 @@ export function App() {
                 }}
                 currentWind={effWind}
                 forecast={forecastSamples}
+                params={params}
                 onApply={applyLayout}
               />
             </>
-          ) : (
+          ) : view === "diagnostico" ? (
             <section className="card" aria-labelledby="diag-card-h">
               <div className="card-head">
                 <div>
@@ -352,6 +361,13 @@ export function App() {
                 Horizontal: x, direção de marcha · vertical: y, transversal às faixas
               </p>
             </section>
+          ) : (
+            <CalibrationPanel
+              machine={DEFAULT_MACHINE}
+              active={active}
+              onApply={setActive}
+              onReset={() => setActive(PRIOR_ACTIVE)}
+            />
           )}
           </main>
         </div>

@@ -27,19 +27,25 @@ de milho disponíveis (região do Mondego) para validação.
 
 ## 2. Estado atual
 
-- **Motor (`src/model/`): completo e validado.** **100 testes Vitest verdes**,
+- **Motor (`src/model/`): completo e validado.** **120 testes Vitest verdes**,
   TypeScript estrito. Reúne, por camadas:
   - **Física validada** (não tocar): `jet`, `radial`, `drift`, `deposit`.
   - **Faixas infinitas + uniformidade**: `field`, `uniformity`.
   - **Janelas baseadas no modelo**: `window`, `thresholds`.
   - **Campo finito**: `field2d` (recorte ao contorno, cobertura, desperdício).
   - **Otimização de layout (Fase B)**: `score`, `designWind`, `optimize`.
+  - **Calibração de `theta`**: `nelderMead`, `calibrate` (kernel determinístico,
+    projeção variável, MAP com *priors*, incerteza de Laplace). Leitor de CSV de
+    ensaios de baldes em `src/data/catchcanCsv`.
 - **UI: completa.** Duas vistas com toggle — **Campo** (finito, recortado ao
   contorno, margem/desperdício a cinzento) e **Diagnóstico** (passagem isolada +
   faixas infinitas). Sliders de setup + campo; CU/DU/cobertura/desperdício ao
   vivo; **timeline 24h** colorida pela classificação do modelo com **melhor
   bloco** destacado; **painel de otimização** (Web Worker, cartão de recomendação,
-  curva score-vs-orientação, comparação atual vs recomendado, "Aplicar").
+  curva score-vs-orientação, comparação atual vs recomendado, "Aplicar");
+  **vista Calibração** (importar CSV ou ensaios de exemplo, ajuste em Web Worker,
+  tabela θ ± sd com origem, perfis medido/prior/calibrado, "Usar parâmetros
+  calibrados" → persiste em `localStorage` e alimenta mapa, janelas e otimizador).
 - **Meteorologia: Open-Meteo integrada** (vento real por localização, override
   manual, e vento predominante da previsão como *vento de projeto*).
 - **Validação física: feita.** A distorção pelo vento reproduz o comportamento
@@ -132,12 +138,16 @@ src/
              #   janelas: window (+ relativeWindVector, evaluateUniformity), thresholds
              #   campo finito: field2d
              #   otimização: score, designWind, optimize
+             #   calibração: nelderMead, calibrate
              #   types, index
+  data/      # catchcanCsv (leitor/modelo CSV de ensaios de baldes)
   weather/   # cliente Open-Meteo (openMeteo) + compassLabel (wind)
   ui/        # React: App, Controls/Slider, Heatmap, Legend, Metrics/FieldMetrics,
              #   LocationSearch, WindPanel, WindTimeline, OptimizerPanel/ScoreChart,
              #   pipeline (compõe o motor), forecastScan, useOptimizer,
-             #   optimizer.worker, status, colormap, styles.css
+             #   optimizer.worker, status, colormap, styles.css,
+             #   CalibrationPanel/ProfileChart, useCalibration,
+             #   calibration.worker, activeParams (θ em uso + localStorage)
              #   design (HIG + Liquid Glass): Segmented, Switch, MetricCard,
              #   StatusGlyph, WindArrow, Backdrop. Vidro SÓ na camada funcional
              #   (barra, lateral, popover); conteúdo opaco. Tokens em styles.css
@@ -156,6 +166,8 @@ docs/        # modelo_footprint_rega.pdf, DECISIONS.md
   A conversão (agora **relativa ao rumo das faixas**) vive num único sítio,
   `model/window.ts::relativeWindVector`, e é usada por todo o motor e pela UI.
   `weather/wind.ts` só tem `compassLabel` (apresentação). **Nunca duplicar.**
+- **Posição transversal:** `y > 0` = à **direita** do sentido de marcha (rumos
+  medidos no sentido horário). Vale para `D(y)` e para os ensaios de baldes.
 - **Funções puras** no motor (sem estado/efeitos). **TypeScript estrito**, sem `any`.
 - **Arredondar só o que vai para o ecrã**, nunca os cálculos intermédios.
 - **Teste-mestre:** **conservação de água** — nas faixas infinitas
@@ -180,14 +192,14 @@ docs/        # modelo_footprint_rega.pdf, DECISIONS.md
 
 ## 8. Roadmap
 
-- [x] Motor completo + testado (100 testes)
+- [x] Motor completo + testado (120 testes)
 - [x] Heatmap + sliders + CU/DU ao vivo + vistas Campo/Diagnóstico (toggle)
 - [x] Validação física da distorção pelo vento
 - [x] Integração Open-Meteo (real + override + vento de projeto)
 - [x] Janelas baseadas no modelo + melhor bloco contíguo
 - [x] Campo finito + métricas recortadas (CU/DU/cobertura/desperdício)
 - [x] Otimizador de layout (Fase B): orientação/S/offset, coarse-to-fine, Web Worker
-- [ ] Ferramenta de calibração (importar medições de balde, ajustar `theta` por SSE)
+- [x] Ferramenta de calibração (importar medições de balde, ajustar `theta` por MAP/SSE)
 - [ ] Validação de campo com os contactos-piloto
 - [ ] (opcional) Perda WDEL dependente da direção (o través penaliza mais)
 

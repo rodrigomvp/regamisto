@@ -34,6 +34,17 @@ export const DEFAULT_MACHINE: MachineProfile = {
 export const DRIFT_PRIORS: DriftParams = { kappa: 2.5, p: 0.5 };
 export const LOSS_PRIORS: LossParams = { L0: 0.1, L1: 0.03 };
 
+/**
+ * Parâmetros calibráveis em uso por TODA a app (heatmaps, janelas, otimizador):
+ * os priors ou o resultado da ferramenta de calibração.
+ */
+export interface ModelParams {
+  drift: DriftParams;
+  loss: LossParams;
+}
+
+export const PRIOR_PARAMS: ModelParams = { drift: DRIFT_PRIORS, loss: LOSS_PRIORS };
+
 /** Inputs dos sliders, já em SI (m/s, m, bar, graus de bússola). */
 export interface SimInputs {
   /** Módulo do vento `w`, m/s. */
@@ -138,13 +149,17 @@ export interface SimResult {
 }
 
 /** Corre toda a cadeia do motor para os inputs dados. */
-export function simulate(inputs: SimInputs, machine = DEFAULT_MACHINE): SimResult {
+export function simulate(
+  inputs: SimInputs,
+  params: ModelParams = PRIOR_PARAMS,
+  machine = DEFAULT_MACHINE,
+): SimResult {
   // Pipeline autoritativo (o MESMO da varredura horária): deposit → D(y) →
   // field → uniformity + perda. Devolve também a footprint 2D para o heatmap.
   const evalResult = evaluateUniformity({
     machine,
-    drift: DRIFT_PRIORS,
-    loss: LOSS_PRIORS,
+    drift: params.drift,
+    loss: params.loss,
     setup: {
       pressureBar: inputs.pressureBar,
       spacing: inputs.spacing,
@@ -211,7 +226,9 @@ export function buildOptimizeParams(o: {
   marchSpeed: number;
   targetDose: number;
   designWind: { speed: number; fromDeg: number };
+  params?: ModelParams;
 }): OptimizeParams {
+  const params = o.params ?? PRIOR_PARAMS;
   return {
     width: o.width,
     length: o.length,
@@ -220,8 +237,8 @@ export function buildOptimizeParams(o: {
     ranges: OPTIMIZE_RANGES,
     config: {
       machine: DEFAULT_MACHINE,
-      drift: DRIFT_PRIORS,
-      loss: LOSS_PRIORS,
+      drift: params.drift,
+      loss: params.loss,
       coarseParticles: 4000,
       fineParticles: 20000,
       gridN: FIELD_GRID_N,
@@ -232,7 +249,11 @@ export function buildOptimizeParams(o: {
 }
 
 /** Simula o campo finito com o setup atual (Fase A: layout vem dos inputs). */
-export function simulateField(i: FieldSimInputs, machine = DEFAULT_MACHINE): FieldResult {
+export function simulateField(
+  i: FieldSimInputs,
+  params: ModelParams = PRIOR_PARAMS,
+  machine = DEFAULT_MACHINE,
+): FieldResult {
   return simulateFiniteField(
     {
       width: i.width,
@@ -244,8 +265,8 @@ export function simulateField(i: FieldSimInputs, machine = DEFAULT_MACHINE): Fie
     { pressureBar: i.pressureBar, marchSpeed: i.marchSpeed, wind: i.wind },
     {
       machine,
-      drift: DRIFT_PRIORS,
-      loss: LOSS_PRIORS,
+      drift: params.drift,
+      loss: params.loss,
       particlesPerPass: i.particlesPerPass,
       gridN: FIELD_GRID_N,
       seed: SEED,

@@ -26,16 +26,20 @@ interface ControlsProps {
   setup: Setup;
   /** Nome do canhão (ficha usada pelo motor). */
   machineName: string;
+  /** Origem dos parâmetros de deriva/perdas em uso. */
+  paramsLabel: string;
   onChange: (patch: Partial<Setup>) => void;
 }
 
 /** Painel de sliders do setup. Graus só na UI; tudo o resto em SI. */
-export function Controls({ setup, machineName, onChange }: ControlsProps) {
+export function Controls({ setup, machineName, paramsLabel, onChange }: ControlsProps) {
   return (
     <>
       <section className="side-section" aria-labelledby="machine-h">
         <h2 id="machine-h">Máquina</h2>
-        <p className="side-caption">Canhão {machineName}</p>
+        <p className="side-caption">
+          Canhão {machineName} · {paramsLabel}
+        </p>
         <Slider
           label="Pressão"
           value={setup.pressureBar}
