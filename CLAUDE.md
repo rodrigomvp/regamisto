@@ -157,7 +157,8 @@ src/
              #   (claro/escuro, contraste aumentado, menos transparência).
              #   Acento = ação/recomendação; verde/âmbar/vermelho = só estado,
              #   sempre com forma + texto.
-docs/        # modelo_footprint_rega.pdf, DECISIONS.md
+docs/        # modelo_footprint_rega.pdf, DECISIONS.md, img/ (capturas do README)
+README.md    # apresentação pública (GitHub); rever quando a UI ou o âmbito mudarem
 ```
 
 ## 6. Convenções

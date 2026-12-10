@@ -75,6 +75,13 @@ Sequência usada e resultados:
    (3 m/s -> 19%, 8 m/s -> 34%, 9 m/s -> 37%, teto 40%); aplicação média cai
    quando S sobe (conservação de água).
 
+**Correção posterior:** a seta do vento na vista Diagnóstico tinha a componente
+transversal invertida (o mapa desenha `y > 0` para baixo; a seta assumia para cima).
+O motor e o mapa estavam certos, mas os pontos 3 e 4 foram lidos com essa seta, por
+isso convém repetir a verificação visual. Com a seta corrigida e través de 7 m/s, o
+lado de barlavento fica mais curto e o de sotavento mais longo, como esperado; a
+lâmina mais alta fica no lado curto, onde o padrão se comprime.
+
 Conclusão para o relatório: *modelo de deposição validado fisicamente —
 encurtamento a barlavento, alongamento a sotavento, distorção coerente com a
 direção, CU/DU na gama realista sob vento forte.* (À data eram 61 testes de

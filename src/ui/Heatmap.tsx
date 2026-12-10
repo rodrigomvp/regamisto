@@ -131,7 +131,7 @@ function line(ctx: CanvasRenderingContext2D, py: number, width: number) {
   ctx.stroke();
 }
 
-/** Desenha uma seta a indicar para onde o vento vai (referencial do terreno). */
+/** Desenha uma seta a indicar para onde o vento vai (referencial do mapa). */
 function drawWindArrow(ctx: CanvasRenderingContext2D, windVec: Vec2) {
   const speed = Math.hypot(windVec.x, windVec.y);
   const cx = 56;
@@ -148,9 +148,10 @@ function drawWindArrow(ctx: CanvasRenderingContext2D, windVec: Vec2) {
   ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
   ctx.fillText("Vento", 16, 24);
   if (speed > 1e-3) {
-    // x = Este (direita), y = Norte; no ecrã y cresce para baixo → dy = −vy.
+    // Mesmo referencial do mapa: x = marcha (direita do ecrã), y > 0 = à direita
+    // da marcha, que o mapa desenha para BAIXO (linha 0 = yMin) → sem trocar o sinal.
     const ux = windVec.x / speed;
-    const uy = -windVec.y / speed;
+    const uy = windVec.y / speed;
     const len = 20;
     const ex = cx + ux * len;
     const ey = cy + uy * len;
