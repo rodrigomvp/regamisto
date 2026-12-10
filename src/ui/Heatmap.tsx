@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Grid, Vec2 } from "../model/index.js";
 import { viridis } from "./colormap.js";
+import { pixelToY, yToPixel } from "./mapAxis.js";
 
 interface GridHeatmapProps {
   grid: Grid;
@@ -13,6 +14,11 @@ interface GridHeatmapProps {
   faixaSpacing?: number;
   /** Contorno do campo (coords locais); a margem fora fica esbatida. */
   fieldRect?: { xMin: number; xMax: number; yMin: number; yMax: number };
+  /**
+   * Desenha `y` a crescer para CIMA. Usar no campo finito (y = ao longo da marcha,
+   * x = à direita dela): sem isto o mapa sai espelhado face ao terreno.
+   */
+  yUp?: boolean;
   width?: number;
   height?: number;
   /** Descrição para leitores de ecrã. */
@@ -20,9 +26,12 @@ interface GridHeatmapProps {
 }
 
 /**
- * Heatmap genérico de uma grelha 2D de deposição (mm). Eixo horizontal = x
- * (direção de marcha), vertical = y (transversal às faixas). As duas vistas
- * (passagem isolada e campo) usam este mesmo render e a mesma escala de cor.
+ * Heatmap genérico de uma grelha 2D de deposição (mm). Os eixos dependem da grelha:
+ * - Diagnóstico: horizontal = x (marcha para a direita), vertical = y (transversal,
+ *   com a direita da marcha para baixo);
+ * - Campo finito (`yUp`): horizontal = transversal (direita da marcha à direita),
+ *   vertical = ao longo das faixas, com a marcha para cima.
+ * Nos dois casos o mapa é o terreno visto de cima, rodado, nunca espelhado.
  */
 export function GridHeatmap({
   grid,
@@ -31,6 +40,7 @@ export function GridHeatmap({
   windVec,
   faixaSpacing,
   fieldRect,
+  yUp = false,
   width = 360,
   height = 360,
   label = "Mapa de deposição de água",
@@ -51,8 +61,8 @@ export function GridHeatmap({
     const img = ctx.createImageData(width, height);
     const buf = img.data;
     for (let py = 0; py < height; py++) {
-      const row = Math.min(rows - 1, Math.floor((py / height) * rows));
-      const lLocal = spec.yMin + (py / height) * spanY;
+      const lLocal = pixelToY(py + 0.5, height, spec.yMin, spec.yMax, yUp);
+      const row = Math.min(rows - 1, Math.floor(((lLocal - spec.yMin) / spanY) * rows));
       for (let px = 0; px < width; px++) {
         const col = Math.min(cols - 1, Math.floor((px / width) * cols));
         const t = (data[row * cols + col]! - colorMin) / range;
@@ -83,7 +93,7 @@ export function GridHeatmap({
     // Contorno do campo.
     if (fieldRect) {
       const sx = ((fieldRect.xMin - spec.xMin) / spanX) * width;
-      const sy = ((fieldRect.yMin - spec.yMin) / spanY) * height;
+      const sy = yToPixel(yUp ? fieldRect.yMax : fieldRect.yMin, height, spec.yMin, spec.yMax, yUp);
       const sw = ((fieldRect.xMax - fieldRect.xMin) / spanX) * width;
       const sh = ((fieldRect.yMax - fieldRect.yMin) / spanY) * height;
       ctx.strokeStyle = "rgba(255,255,255,0.85)";
@@ -110,7 +120,7 @@ export function GridHeatmap({
     }
 
     if (windVec) drawWindArrow(ctx, windVec);
-  }, [grid, colorMin, colorMax, windVec, faixaSpacing, fieldRect, width, height]);
+  }, [grid, colorMin, colorMax, windVec, faixaSpacing, fieldRect, yUp, width, height]);
 
   return (
     <canvas

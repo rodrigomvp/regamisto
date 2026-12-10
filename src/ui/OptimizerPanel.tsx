@@ -176,6 +176,7 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, par
                 colorMin={compare.range.min}
                 colorMax={compare.range.max}
                 fieldRect={compare.cur.fieldRect}
+                yUp
                 width={compare.wpx}
                 height={compare.hpx}
               />
@@ -189,11 +190,13 @@ export function OptimizerPanel({ base, currentLayout, currentWind, forecast, par
                 colorMin={compare.range.min}
                 colorMax={compare.range.max}
                 fieldRect={compare.rec.fieldRect}
+                yUp
                 width={compare.wpx}
                 height={compare.hpx}
               />
             </figure>
           </div>
+          <p className="axis-note">Nos dois mapas, o sentido de marcha é para cima.</p>
         </>
       )}
     </section>

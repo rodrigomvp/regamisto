@@ -27,7 +27,7 @@ de milho disponíveis (região do Mondego) para validação.
 
 ## 2. Estado atual
 
-- **Motor (`src/model/`): completo e validado.** **122 testes Vitest verdes**,
+- **Motor (`src/model/`): completo e validado.** **125 testes Vitest verdes**,
   TypeScript estrito. Reúne, por camadas:
   - **Física validada** (não tocar): `jet`, `radial`, `drift`, `deposit`.
   - **Faixas infinitas + uniformidade**: `field`, `uniformity`.
@@ -148,7 +148,7 @@ src/
   ui/        # React: App, Controls/Slider, Heatmap, Legend, Metrics/FieldMetrics,
              #   LocationSearch, WindPanel, WindTimeline, OptimizerPanel/ScoreChart,
              #   pipeline (compõe o motor), forecastScan, useOptimizer,
-             #   optimizer.worker, status, colormap, styles.css,
+             #   optimizer.worker, status, colormap, mapAxis, styles.css,
              #   CalibrationPanel/ProfileChart, useCalibration,
              #   calibration.worker, activeParams (θ em uso + localStorage)
              #   design (HIG + Liquid Glass): Segmented, Switch, MetricCard,
@@ -172,6 +172,9 @@ README.md    # apresentação pública (GitHub); rever quando a UI ou o âmbito 
   `weather/wind.ts` só tem `compassLabel` (apresentação). **Nunca duplicar.**
 - **Posição transversal:** `y > 0` = à **direita** do sentido de marcha (rumos
   medidos no sentido horário). Vale para `D(y)` e para os ensaios de baldes.
+- **Orientação dos mapas:** terreno visto de cima, rodado mas **nunca espelhado**.
+  Campo: marcha para cima, direita da marcha à direita (`yUp`; rumo 0° = norte em
+  cima). Diagnóstico: marcha para a direita, direita da marcha para baixo.
 - **Funções puras** no motor (sem estado/efeitos). **TypeScript estrito**, sem `any`.
 - **Arredondar só o que vai para o ecrã**, nunca os cálculos intermédios.
 - **Teste-mestre:** **conservação de água** — nas faixas infinitas
@@ -199,7 +202,7 @@ README.md    # apresentação pública (GitHub); rever quando a UI ou o âmbito 
 
 ## 8. Roadmap
 
-- [x] Motor completo + testado (122 testes)
+- [x] Motor completo + testado (125 testes)
 - [x] Heatmap + sliders + CU/DU ao vivo + vistas Campo/Diagnóstico (toggle)
 - [x] Validação física da distorção pelo vento
 - [x] Integração Open-Meteo (real + override + vento de projeto)

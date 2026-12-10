@@ -210,6 +210,9 @@ e produz a prova social ("previmos a faixa seca, aqui está").
 - **Direção do vento:** a meteorologia dá a direção **de onde** sopra; o vetor de
   deriva aponta para onde **vai** (`+180`). Bug clássico — manter num só sítio
   (`model/window.ts::relativeWindVector`).
+- **Orientação dos mapas:** o canvas cresce para baixo, o que já deu dois erros (a
+  seta do Diagnóstico invertida e o mapa do Campo espelhado). A conversão do eixo do
+  Campo está em `ui/mapAxis.ts`, com testes que verificam para onde vai a água.
 - **Unidades SI internamente**, conversões só nas bordas; arredondar só no ecrã.
 - **Motor em funções puras**, para ser testável e calibrável fora da UI.
 

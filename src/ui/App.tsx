@@ -285,6 +285,7 @@ export function App() {
                       colorMin={fieldColor.min}
                       colorMax={fieldColor.max}
                       fieldRect={field.fieldRect}
+                      yUp
                       width={fieldW}
                       height={fieldH}
                       label={`Mapa de deposição do campo ${Math.round(setup.fieldWidth)} por ${Math.round(setup.fieldLength)} m; a margem esbatida é água que cai fora do campo`}
@@ -293,7 +294,8 @@ export function App() {
                   <Legend />
                 </div>
                 <p className="axis-note">
-                  Horizontal: transversal às faixas · vertical: ao longo das faixas · contorno branco:
+                  Sentido de marcha para cima (rumo {Math.round(setup.faixaBearingDeg)}°
+                  {Math.round(setup.faixaBearingDeg) === 0 ? ", norte em cima" : ""}) · contorno branco:
                   limite do campo · margem esbatida: água desperdiçada fora do campo
                 </p>
               </section>
