@@ -77,7 +77,8 @@ Sequência usada e resultados:
 
 Conclusão para o relatório: *modelo de deposição validado fisicamente —
 encurtamento a barlavento, alongamento a sotavento, distorção coerente com a
-direção, CU/DU na gama realista sob vento forte — com 61 testes de unidade.*
+direção, CU/DU na gama realista sob vento forte.* (À data eram 61 testes de
+unidade; a contagem atual está no CLAUDE.md.)
 
 ## Lógica das janelas
 
@@ -95,7 +96,44 @@ a água).
   recomendação procura a melhor sequência.
 
 Fatores, por peso: velocidade do vento > direção face às faixas > procura
-evaporativa (calor/humidade, pior ao meio-dia) > rajadas.
+evaporativa (calor/humidade, pior ao meio-dia) > rajadas. No v1 só os dois
+primeiros entram na classificação; as rajadas apenas se mostram.
+
+**O que o modelo mostrou depois:** a direção pesa menos no DU do que se esperava.
+Um través estável sobretudo *translada* o campo periódico, e a translação
+cancela-se na sobreposição. A velocidades moderadas é a perda que decide, e no v1
+ela só depende do módulo do vento.
+
+**Cache da varredura:** cada hora avaliada guarda-se por setup, vento **e**
+`theta` em uso. Sem o `theta` na chave, aplicar uma calibração deixava a timeline
+com as classificações antigas (bug corrigido, com teste).
+
+## Campo finito (porque não bastam as faixas infinitas)
+
+As faixas infinitas medem a uniformidade no **interior** de um campo grande. Um
+campo real tem contorno: os topos ficam sub-aplicados, as faixas de fronteira não
+têm vizinha, e parte da água cai fora. Por isso o `field2d` simula passagens de
+comprimento finito numa grelha 2D com margem, e daí saem duas métricas que o caso
+infinito não pode dar: **cobertura** e **desperdício**.
+
+As duas vistas mantêm-se: **Campo** responde "o que acontece neste campo";
+**Diagnóstico** isola o efeito do vento, sem efeitos de bordo. Os CU/DU das duas
+não têm de coincidir.
+
+## Otimização do layout
+
+- **Um só número, com o DU dominante** (`0.6 / 0.25 / 0.15`). Maximizar a cobertura
+  sozinha recomendaria encharcar; a cobertura e o desperdício desempatam layouts
+  de DU parecido.
+- **Coarse-to-fine em vez de varrimento completo:** a grelha 2D é cara. Procura-se
+  com poucas partículas e só o vencedor é reavaliado a alta fidelidade.
+- **Curva de orientação com S e offset fixos.** Se cada ponto tivesse o seu melhor
+  S, a curva misturava os dois efeitos; assim mostra só a orientação.
+- **Scores comparam-se à mesma fidelidade.** O score do vencedor é o da procura
+  (comparável com a curva e o ranking); só as métricas do cartão são refinadas.
+- **Vento de projeto:** o layout fica fixo durante a rega, por isso otimiza-se para
+  o vento atual ou para o predominante das próximas 24 h (direção por média
+  vetorial ponderada pela velocidade, módulo pela média simples).
 
 ## Calibração
 
@@ -115,8 +153,8 @@ e produz a prova social ("previmos a faixa seca, aqui está").
   ruidoso e o Nelder-Mead perde-se nele. O kernel usa uma rede de Fibonacci fixa
   (`r` pela CDF inversa de `g`, ângulo quase-aleatório no setor), desloca por
   `driftVector` e bina em `y` com *cloud-in-cell*. Reutiliza a física sem a tocar;
-  com 60k pontos e `dy = 1 m` fica a < 1 % do `depositPass → collapse` (~1.5 ms por
-  perfil). Os pontos base calculam-se uma vez por ensaio; só a deriva muda.
+  com 60k pontos e `dy = 1 m` difere ~0.4 % (L1) do `depositPass → collapse`, com
+  um máximo de ~1 % do pico (~1.5 ms por perfil). Os pontos base calculam-se uma vez por ensaio; só a deriva muda.
 - **Projeção variável.** `L0, L1` entram linearmente (`D = (1 - L0 - L1·w)·D_bruto`),
   por isso, para cada `(kappa, p)`, resolvem-se em forma fechada (mínimos
   quadrados 2×2 com o prior como ridge, limitados à caixa). O Nelder-Mead só
@@ -125,13 +163,19 @@ e produz a prova social ("previmos a faixa seca, aqui está").
   σ de medição de cada ensaio, `max(0.5 mm, 10 % da média)`) uma penalização
   gaussiana em torno dos *priors* (σ: kappa 1.0, p 0.25, L0 0.05, L1 0.02). Com
   poucos ensaios ou sem vento de través, os parâmetros não identificáveis ficam
-  nos *priors* em vez de derivarem para valores absurdos.
+  nos *priors* em vez de derivarem para valores absurdos. (A secção 7 do PDF
+  descreve o SSE simples, que foi o ponto de partida.)
 - **Incerteza honesta.** Covariância de Laplace `(JᵀJ)⁻¹` (Jacobiano por
   diferenças centrais, incluindo o prior). Cada parâmetro diz se foi fixado
   **pelos dados**, **em parte**, ou se ficou **no prior** (razão sd/sd_prior), e
   avisa-se de pares com `|ρ| ≥ 0.9` (ex.: L0–L1 quando todos os ensaios têm vento
-  parecido). O sd de Laplace ignora o erro de discretização do kernel, por isso é
-  otimista (o valor recuperado pode afastar-se mais do que ±1 sd).
+  parecido).
+- **O ± depende do σ assumido.** O σ é constante em cada ensaio, mas o ruído dos
+  ensaios de exemplo cresce com a lâmina (6 % + 0.3 mm) e nos picos passa esse σ.
+  Em 24 repetições sintéticas, a dispersão real de `theta` foi ~1.6x o sd mostrado;
+  só com os 0.3 mm de ruído fixo, ficou abaixo dele. Há ainda um ligeiro viés para
+  os *priors* (0.5 a 1 sd). Melhoria natural: σ proporcional à lâmina, ou escalar o
+  sd pelo resíduo observado.
 - **Sem *inverse crime*.** Os dados sintéticos (testes e "ensaios de exemplo")
   geram-se com o `depositPass` original (Monte-Carlo, 400k partículas) + ruído,
   não com o kernel do ajuste.
@@ -145,10 +189,20 @@ e produz a prova social ("previmos a faixa seca, aqui está").
   alcance, setor, forma). Se a máquina for outra, o erro de forma é absorvido por
   `theta` e os valores deixam de ter significado físico.
 
+## Interface
+
+- **Vidro só na camada funcional** (barra, lateral, popover). O conteúdo é opaco:
+  mapas e números têm de se ler sem cor a passar por trás.
+- **Uma cor, um significado:** o acento é ação ou recomendação; verde, âmbar e
+  vermelho são só estado, sempre com forma e texto (não depender da cor).
+- **Tokens em `styles.css`** para claro/escuro, contraste aumentado e menos
+  transparência, seguindo as preferências do sistema.
+
 ## Convenções com história
 
 - **Direção do vento:** a meteorologia dá a direção **de onde** sopra; o vetor de
-  deriva aponta para onde **vai** (`+180`). Bug clássico — manter num só sítio.
+  deriva aponta para onde **vai** (`+180`). Bug clássico — manter num só sítio
+  (`model/window.ts::relativeWindVector`).
 - **Unidades SI internamente**, conversões só nas bordas; arredondar só no ecrã.
 - **Motor em funções puras**, para ser testável e calibrável fora da UI.
 
@@ -156,5 +210,9 @@ e produz a prova social ("previmos a faixa seca, aqui está").
 
 v1 ignora: distribuição de tamanhos de gota (agregada em `t(r)`), rajadas/turbulência
 (usa vento médio), declive do terreno, e assume vento estável durante a passagem.
-Candidatos a v2: modelo de gotas explícito, fator evaporativo (ET) nas janelas,
-Web Worker para a varredura, persistência multi-utilizador.
+O campo é retangular e há um só perfil de canhão, de demonstração. A calibração só
+foi testada com dados **sintéticos**; falta validá-la com ensaios de campo.
+
+Candidatos a v2: modelo de gotas explícito, perda dependente da direção, fator
+evaporativo (ET) nas janelas, perfis de canhões reais, Web Worker para a varredura
+das 24 h (a otimização e a calibração já têm), persistência multi-utilizador.

@@ -6,9 +6,11 @@
  * ambos SEM os alterar.
  *
  * Busca COARSE-TO-FINE para gerir a performance:
- *   1. Passe grosseiro (orientação de 15° em 15°) com partículas REDUZIDAS.
- *   2. Refina ±`refineSpan`° em passos de `fineStep`° à volta do melhor.
- *   3. Só o VENCEDOR é reavaliado a ALTA fidelidade.
+ *   1. Passe grosseiro orientação × S × offset (15° em 15°), partículas REDUZIDAS.
+ *   2. Refina o S (e o offset) à volta do melhor, na orientação do passe grosseiro.
+ *   3. Varre TODA a orientação em passos de `fineStep`° com S/offset fixos: dá a
+ *      curva limpa e o ótimo de orientação.
+ *   4. Só o VENCEDOR é reavaliado a ALTA fidelidade.
  *
  * Devolve: melhor combinação + métricas, ranking dos N melhores, e a curva de
  * score em função da orientação (para gráfico).

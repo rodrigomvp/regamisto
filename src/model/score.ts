@@ -2,8 +2,8 @@
  * Score de um layout de campo — combina uniformidade, cobertura e desperdício
  * num único valor (maior = melhor).
  *
- * Isolado de propósito: a Fase B (otimização de orientação/layout) vai
- * reutilizar exatamente esta função como objetivo a maximizar. Os pesos ficam em
+ * Isolado de propósito: é o objetivo que a Fase B (`optimize.ts`, otimização de
+ * orientação/layout) maximiza. Os pesos ficam em
  * constantes afináveis, sem lógica de UI nem de simulação.
  */
 

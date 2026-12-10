@@ -1,7 +1,7 @@
 /**
  * Apresentação do vento meteorológico.
  *
- * A conversão direção → vetor (convenção CLAUDE.md §5: "de onde sopra" →
+ * A conversão direção → vetor (convenção CLAUDE.md §6: "de onde sopra" →
  * `+180°`) e a classificação para rega vivem agora no motor, em
  * `model/window.ts` (`relativeWindVector`, relativa ao rumo das faixas) e
  * `model/thresholds.ts` (classificação por DU + perda). Aqui fica só o rótulo

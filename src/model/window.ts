@@ -7,9 +7,9 @@
  * bloco contíguo de horas aceitáveis para uma posição de rega.
  *
  * A direção do vento entra RELATIVA ao rumo das faixas, seguindo a convenção do
- * CLAUDE.md §5 (direção "de onde sopra" → vetor para onde vai, `+180°`), a mesma
- * usada em `weather/wind.ts`. Reutiliza a física já validada de `model/` sem a
- * alterar.
+ * CLAUDE.md §6 (direção "de onde sopra" → vetor para onde vai, `+180°`). Essa
+ * conversão vive só aqui, em `relativeWindVector`. Reutiliza a física já validada
+ * de `model/` sem a alterar.
  */
 
 import { depositPass, windLoss } from "./deposit.js";
@@ -67,7 +67,7 @@ const DEFAULT_SEED = 1;
  * Vetor do vento descendente (downwind) RELATIVO ao rumo das faixas, no
  * referencial da marcha: x = ao longo da marcha, y = transversal (perpendicular).
  *
- * Convenção (CLAUDE.md §5): direção para onde o vento VAI = `fromDeg + 180°`.
+ * Convenção (CLAUDE.md §6): direção para onde o vento VAI = `fromDeg + 180°`.
  * O ângulo relevante é o do vento menos o rumo das faixas: vento de través
  * (≈ ±90°) dá componente transversal `y` máxima — é o que distorce mais a
  * uniformidade; vento de frente/cauda (≈ 0°/180°) fica ao longo de `x` e quase

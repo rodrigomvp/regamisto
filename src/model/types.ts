@@ -1,7 +1,7 @@
 /**
  * Tipos de domínio do motor de footprint de rega.
  *
- * Convenções (ver CLAUDE.md §5): SI internamente — distâncias em metros,
+ * Convenções (ver CLAUDE.md §6): SI internamente — distâncias em metros,
  * velocidades em m/s, profundidade de água em mm, ângulos em radianos.
  * A pressão entra em bar e converte-se para Pa na física.
  */
@@ -15,11 +15,12 @@ export interface Vec2 {
 /**
  * Vento meteorológico.
  *
- * Convenção crítica (CLAUDE.md §5): `fromDeg` é a direção DE ONDE o vento
+ * Convenção crítica (CLAUDE.md §6): `fromDeg` é a direção DE ONDE o vento
  * sopra, em graus de bússola (a partir do Norte, sentido horário). O vetor de
  * deriva aponta para onde o vento VAI = `fromDeg + 180°`. A conversão para
- * vetor descendente (downwind) vive em `weather/`, NUNCA aqui no motor — o
- * motor consome diretamente um `Vec2` já no referencial do terreno.
+ * vetor descendente (downwind), relativa ao rumo das faixas, vive SÓ em
+ * `window.ts` (`relativeWindVector`); a física (`drift`, `deposit`) consome
+ * diretamente o `Vec2` resultante.
  */
 export interface Wind {
   /** Módulo do vento, m/s. */

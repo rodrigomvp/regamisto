@@ -27,7 +27,7 @@ de milho disponíveis (região do Mondego) para validação.
 
 ## 2. Estado atual
 
-- **Motor (`src/model/`): completo e validado.** **120 testes Vitest verdes**,
+- **Motor (`src/model/`): completo e validado.** **122 testes Vitest verdes**,
   TypeScript estrito. Reúne, por camadas:
   - **Física validada** (não tocar): `jet`, `radial`, `drift`, `deposit`.
   - **Faixas infinitas + uniformidade**: `field`, `uniformity`.
@@ -37,9 +37,9 @@ de milho disponíveis (região do Mondego) para validação.
   - **Calibração de `theta`**: `nelderMead`, `calibrate` (kernel determinístico,
     projeção variável, MAP com *priors*, incerteza de Laplace). Leitor de CSV de
     ensaios de baldes em `src/data/catchcanCsv`.
-- **UI: completa.** Duas vistas com toggle — **Campo** (finito, recortado ao
-  contorno, margem/desperdício a cinzento) e **Diagnóstico** (passagem isolada +
-  faixas infinitas). Sliders de setup + campo; CU/DU/cobertura/desperdício ao
+- **UI: completa.** Três vistas com toggle — **Campo** (finito, recortado ao
+  contorno, margem/desperdício a cinzento), **Diagnóstico** (passagem isolada +
+  faixas infinitas) e **Calibração**. Sliders de setup + campo; CU/DU/cobertura/desperdício ao
   vivo; **timeline 24h** colorida pela classificação do modelo com **melhor
   bloco** destacado; **painel de otimização** (Web Worker, cartão de recomendação,
   curva score-vs-orientação, comparação atual vs recomendado, "Aplicar");
@@ -51,6 +51,7 @@ de milho disponíveis (região do Mondego) para validação.
 - **Validação física: feita.** A distorção pelo vento reproduz o comportamento
   real (encurtamento a barlavento, alongamento a sotavento; o crescente roda
   coerentemente com a direção; simétrico a vento 0). Ver DECISIONS.md (Validação).
+- **Por validar no campo:** a calibração só foi testada com ensaios **sintéticos**.
 - **Repo:** conta GitHub pessoal.
 
 ## 3. Modelo (resumo — detalhe no PDF)
@@ -92,10 +93,12 @@ score-vs-orientação**. Corre em **Web Worker** com progresso.
 
 **Não tocar na física já validada** (`jet/radial/drift/deposit`, e por extensão
 `field/uniformity`) a não ser para **reutilizar** funções — as camadas novas
-(`window`, `field2d`, `optimize`) reutilizam-nas sem as alterar.
+(`window`, `field2d`, `optimize`, `calibrate`) reutilizam-nas sem as alterar.
 
 **Parâmetros calibráveis:** `theta = (kappa, p, L0, L1)`. Forma `(m, n)` fixa-se da
-ficha do canhão. *Priors*: `p~0.5`, `kappa~2-3`, `L0~0.10`, `L1~0.03`.
+ficha do canhão. *Priors*: `p~0.5`, `kappa~2-3`, `L0~0.10`, `L1~0.03` (na app:
+`kappa = 2.5`). A app usa os *priors* ou o `theta` calibrado que o utilizador aplicar;
+tudo o que simula (ou guarda em cache) tem de receber esse `theta`.
 
 ## 4. Lógica das janelas de rega (implementada)
 
@@ -128,7 +131,7 @@ que no v1 depende só do módulo. Melhoria futura: perda dependente da direção
 - **Frontend:** React + TypeScript (Vite). **Motor:** TypeScript puro em
   `src/model/`, **funções puras e testáveis**, independentes do React.
 - **Heatmap:** `<canvas>` 2D. **Meteorologia:** Open-Meteo (sem chave).
-  **Otimizador:** Web Worker. **Backend:** nenhum no MVP.
+  **Otimizador e calibração:** Web Workers. **Backend:** nenhum no MVP.
 
 ```
 src/
@@ -175,7 +178,7 @@ docs/        # modelo_footprint_rega.pdf, DECISIONS.md
   (`dentro + fora = aplicado*(1-perda)`).
 - **Performance:** grelha 2D é pesada. Varredura das 24h e otimização usam
   **partículas reduzidas** e refinam depois; o campo finito usa poucas partículas
-  no arraste e refina ao soltar; a otimização corre em **Web Worker**. **Não
+  no arraste e refina ao soltar; a otimização e a calibração correm em **Web Worker**. **Não
   bloquear a UI**; mostrar progresso.
 - **Ruído Monte-Carlo:** métricas 2D precisam de mais partículas que o perfil 1D
   colapsado (o 1D soma colunas → muito menos ruído por célula). Ter isto em conta
@@ -189,10 +192,13 @@ docs/        # modelo_footprint_rega.pdf, DECISIONS.md
   faixas** (graus), **duração da posição** (horas).
 - **Campo:** largura (transversal), comprimento (ao longo), **offset da 1.ª
   faixa**, **dose alvo** (mm).
+- **Ensaios de baldes (calibração):** um CSV por ensaio, com metadados `# chave:
+  valor` e colunas `posicao_m` + `lamina_mm` (ou `volume_ml`). Formato completo no
+  topo de `src/data/catchcanCsv.ts`.
 
 ## 8. Roadmap
 
-- [x] Motor completo + testado (120 testes)
+- [x] Motor completo + testado (122 testes)
 - [x] Heatmap + sliders + CU/DU ao vivo + vistas Campo/Diagnóstico (toggle)
 - [x] Validação física da distorção pelo vento
 - [x] Integração Open-Meteo (real + override + vento de projeto)
@@ -217,4 +223,5 @@ docs/        # modelo_footprint_rega.pdf, DECISIONS.md
 
 - `npm run dev` (arrancar)
 - `npm test` (testes)
-- `npm run build` (produção)
+- `npm run typecheck` (só tipos)
+- `npm run build` (tipos + produção)

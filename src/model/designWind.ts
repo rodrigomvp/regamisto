@@ -7,7 +7,7 @@
  *   direção (ponderada pela velocidade, para os ventos fortes dominarem o rumo)
  *   e velocidade TÍPICA (média dos módulos).
  *
- * Convenção de direção idêntica ao resto do motor (CLAUDE.md §5): `fromDeg` é a
+ * Convenção de direção idêntica ao resto do motor (CLAUDE.md §6): `fromDeg` é a
  * direção DE ONDE o vento sopra (graus de bússola).
  */
 

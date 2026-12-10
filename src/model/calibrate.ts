@@ -28,6 +28,7 @@
  *
  * 4. INCERTEZA. Aproximação de Laplace: Cov ≈ (JᵀJ)⁻¹ com J o jacobiano (por
  *    diferenças centrais) dos resíduos normalizados, incluindo as linhas do prior.
+ *    Vale o que valer o σ assumido: se o ruído real for maior, sai otimista.
  */
 
 import { depositPass, mulberry32, windLoss } from "./deposit.js";
